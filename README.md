@@ -3,7 +3,7 @@
 <div align="center">
   <img src="docs/images/app-icon.png" alt="HyperCanvas app icon" width="128" height="128" />
   <h1>HyperCanvas</h1>
-  <p><strong>Spotify Canvas video backgrounds on the HyperOS 4 lock screen.</strong></p>
+  <p><strong>Your Spotify track's Canvas video, playing behind the HyperOS 4 lock screen.</strong></p>
   <p>
     <a href="https://github.com/Lewewe/HyperCanvas/releases"><img alt="Download" src="https://img.shields.io/github/v/release/Lewewe/HyperCanvas?include_prereleases&amp;style=flat-square&amp;label=Download&amp;color=f38caf" /></a>
     <a href="https://t.me/HyperMusicCoverEnhanced"><img alt="Official Telegram group" src="https://img.shields.io/badge/Telegram-Official_group-26A5E4?style=flat-square&amp;logo=telegram" /></a>
@@ -13,19 +13,19 @@
 </div>
 
 > [!IMPORTANT]
-> HyperCanvas is an extension for **[HyperMusicCover-Enhanced](https://github.com/Lewewe/HyperMusicCover-Enhanced)** only. It does not work on its own or with other HyperMusicCover versions.
+> HyperCanvas only works as an extension of **[HyperMusicCover-Enhanced](https://github.com/Lewewe/HyperMusicCover-Enhanced)**. On its own, or with any other HyperMusicCover build, it does nothing.
 
 ## Features
 
 | | |
 | --- | --- |
-| 🎬 **Canvas background** | The current Spotify track's Canvas plays behind the lock screen player |
-| 🌫️ **Blur & dim** | Smooth blur and dimming when big cover art or lyrics are open |
-| ⏸️ **Smart pause** | Pauses with the music and on the password screen, frozen frame on AOD |
-| 💾 **Small cache** | Keeps at most three videos |
-| ⚙️ **Two renderers** | TextureView by default, or experimental OpenGL ES with GPU blur |
+| 🎬 **Canvas background** | The looping video Spotify shows for the current track plays behind the lock screen player |
+| 🌫️ **Blur & dim** | Opening the big cover art or the lyrics blurs and darkens the video smoothly |
+| ⏸️ **Smart pause** | Stops when the music stops or the password screen comes up, and holds a still frame on the AOD |
+| 💾 **Small cache** | No more than three videos are kept on the phone |
+| ⚙️ **Two renderers** | TextureView by default. OpenGL ES with GPU blur is there to try, but still experimental |
 
-Tracks without a Canvas keep the normal artwork background.
+A track with no Canvas just keeps the usual artwork background.
 
 ## Install
 
@@ -36,7 +36,7 @@ Tracks without a Canvas keep the normal artwork background.
 3. Tap **Restart hooks to finish setup**, then turn on Canvas.
 4. Play a track with a Canvas in Spotify, then lock the screen.
 
-All settings live in HyperMusicCover-Enhanced. Canvas is paused while **Use wallpaper background** is on.
+Every setting is in HyperMusicCover-Enhanced. While **Use wallpaper background** is on, Canvas stays paused.
 
 ## Build
 
@@ -44,14 +44,14 @@ All settings live in HyperMusicCover-Enhanced. Canvas is paused while **Use wall
 ./gradlew assembleRelease
 ```
 
-Needs Android SDK 37. Sign it with the same key as HyperMusicCover-Enhanced (`keystore.properties`), or the two apps cannot talk to each other.
+You'll need Android SDK 37. Sign the APK with HyperMusicCover-Enhanced's key (`keystore.properties`). With any other key, the two apps can't talk to each other.
 
 ## Status
 
-Experimental, tested on Xiaomi 17 Pro. Other devices and Spotify versions may behave differently.
+Still experimental. It's been tested on a Xiaomi 17 Pro, so other phones and other Spotify versions may not behave the same way.
 
 ## Credits
 
-The OpenGL ES renderer builds on [puhboo's HyperCanvas work](https://github.com/puhboo/HyperCanvas/commit/4c9fa0a0e7aa1883e41c50aece308be11be0f270).
+The OpenGL ES renderer started from [puhboo's HyperCanvas work](https://github.com/puhboo/HyperCanvas/commit/4c9fa0a0e7aa1883e41c50aece308be11be0f270).
 
 License: [AGPL-3.0](LICENSE)
