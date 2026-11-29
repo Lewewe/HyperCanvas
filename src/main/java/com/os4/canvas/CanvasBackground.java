@@ -40,6 +40,8 @@ final class CanvasBackground {
     private static FrameLayout frozenLayer;
     /** The layer playing out its fade for a track without Canvas, if one is. */
     private static FrameLayout fadingLayer;
+    /** The fading layer once its alpha starts to drop: the glass goes back to the wallpaper then. */
+    private static FrameLayout fadingOutLayer;
     private static final long FADE_HOLD_MS = 350L, FADE_OUT_MS = 350L;
     private static View frozenDim;
     private static android.graphics.Bitmap frozenBitmap;
@@ -87,8 +89,10 @@ final class CanvasBackground {
             // A live GL surface is not part of SystemUI's drawing; its frozen snapshot is.
             boolean drawn = glVideo == null || frozenInAod && frozenImage != null;
             boolean framed = firstFrame || thawPending && frozenImage != null;
-            boolean shown = layer != null && framed && drawn && layer != fadingLayer
-                    && presentationVisible && surface.getVisibility() == View.VISIBLE;
+            // Only over a fully drawn layer: sampling a half-faded one inside the window, with no
+            // wallpaper there, flashed the card and clock black as a Canvas came or went.
+            boolean shown = layer != null && framed && drawn && layer != fadingOutLayer
+                    && layer.getAlpha() >= 0.99f && presentationVisible && surface.getVisibility() == View.VISIBLE;
             ClockGlass.set(shown, shown && clockGlass, layer != null ? layer.getRootView() : null);
         });
     }
@@ -159,7 +163,7 @@ final class CanvasBackground {
                             && selected.getPlaybackState().getState() == PlaybackState.STATE_PLAYING;
                     watch(selected);
                     if (player != null && firstFrame) {
-                        if (wantedPlaying && presentationVisible && !bouncerVisible && !frozenInAod && !player.isPlaying()) player.start();
+                        if (wantedPlaying && presentationVisible && !bouncerVisible && !frozenInAod && waitingTrack.isEmpty() && !player.isPlaying()) player.start();
                         else if ((!wantedPlaying || !presentationVisible || bouncerVisible || frozenInAod) && player.isPlaying()) player.pause();
                     }
                     MediaMetadata metadata = selected == null ? null : selected.getMetadata();
@@ -191,8 +195,12 @@ final class CanvasBackground {
                     Bundle result = context.getContentResolver().call(CanvasProvider.URI, "query", track, null);
                     String url = result == null ? "" : result.getString("url", "");
                     boolean temporary = selected == null;
-                    if (!url.equals(CanvasProvider.URI + "/video/" + (track.isEmpty() ? "" : track.substring(14)))) main.post(() -> { backdropAllowed = true; artworkFallback = !temporary && !track.isEmpty(); fadeOutThenClear(); host(false, temporary); });
+                    if (!url.equals(CanvasProvider.URI + "/video/" + (track.isEmpty() ? "" : track.substring(14)))) main.post(() -> {
+                        if (holdForCanvas(track, temporary)) return;
+                        backdropAllowed = true; artworkFallback = !temporary && !track.isEmpty(); fadeOutThenClear(); host(false, temporary);
+                    });
                     else main.post(() -> {
+                        waitingTrack = "";
                         int selectedRenderer = config.getInt("renderer", 0) == 1 ? 1 : 0;
                         if (renderer != selectedRenderer) {
                             clear(); renderer = selectedRenderer; glesFailed = false;
@@ -407,6 +415,33 @@ final class CanvasBackground {
         texture.setTransform(matrix);
     }
     private static final long FADE_IN_MS = 500L;
+    /** How long the last frame waits for the next track's Canvas to load before giving way. */
+    // Most Canvases land well inside this (canvas-download-times.txt, 2026-11-30); longer looked stuck.
+    private static final long CANVAS_WAIT_MS = 800L;
+    private static volatile String waitingTrack = "";
+    private static long waitingSince;
+    /**
+     * The next track's Canvas is not loaded yet. Cut away, the host went back to the artwork scene
+     * and the wallpaper's cover change flashed through, only for the Canvas to land a moment later.
+     * So the last frame holds, paused, and the next Canvas crossfades in over it; a track that
+     * has none gives way after CANVAS_WAIT_MS. Main thread.
+     */
+    private static boolean holdForCanvas(String track, boolean temporary) {
+        if (temporary || track.isEmpty() || track.equals(currentTrack) || layer == null || !firstFrame
+                || layer == fadingLayer || !presentationVisible || frozenInAod) return false;
+        long now = SystemClock.uptimeMillis();
+        if (!track.equals(waitingTrack)) {
+            waitingTrack = track; waitingSince = now;
+            worker.post(() -> {
+                try { if (player != null && player.isPlaying()) player.pause(); }
+                catch (IllegalStateException ignored) { }
+            });
+            worker.postDelayed(CanvasBackground::wake, CANVAS_WAIT_MS + 50L);
+        }
+        if (now - waitingSince < CANVAS_WAIT_MS) return true;
+        waitingTrack = "";
+        return false;
+    }
     /**
      * Brings the video in over the frosted artwork the wallpaper already shows, slower than the
      * 200ms it had, so the light cover turns into the dark video instead of flashing to it. Not
@@ -414,7 +449,7 @@ final class CanvasBackground {
      */
     private static void fadeIn() {
         if (layer == null) return;
-        layer.animate().alpha(1f).setDuration(FADE_IN_MS).start();
+        layer.animate().alpha(1f).setDuration(FADE_IN_MS).withEndAction(CanvasBackground::syncClockGlass).start();
         if (glVideo == null) return;
         if (thawPending) glVideo.setAlpha(1f);
         else glVideo.animate().alpha(1f).setDuration(FADE_IN_MS).start();
@@ -488,7 +523,7 @@ final class CanvasBackground {
                 worker.post(() -> {
                     try {
                         if (player == null || !firstFrame) return;
-                        if (wantedPlaying && presentationVisible && !bouncerVisible && !frozenInAod && !player.isPlaying()) player.start();
+                        if (wantedPlaying && presentationVisible && !bouncerVisible && !frozenInAod && waitingTrack.isEmpty() && !player.isPlaying()) player.start();
                         else if ((!wantedPlaying || !presentationVisible || bouncerVisible || frozenInAod) && player.isPlaying()) player.pause();
                     } catch (IllegalStateException ignored) { }
                 });
@@ -685,11 +720,12 @@ final class CanvasBackground {
         }
         if (fadingLayer == old) return;
         fadingLayer = old;
-        syncClockGlass();
         // Keyed to the layer alone: playIfReady() moves `generation` on a mere surface rebuild,
         // and a fade that bailed on that left fadingLayer set - every later track kept the video.
         main.postDelayed(() -> {
             if (layer != old) return;
+            fadingOutLayer = old;
+            syncClockGlass();
             // The GL surface ignores its parent's alpha, so it fades on its own.
             if (glVideo != null) glVideo.animate().alpha(0f).setDuration(FADE_OUT_MS).start();
             old.animate().alpha(0f).setDuration(FADE_OUT_MS).start();
@@ -699,7 +735,8 @@ final class CanvasBackground {
         main.postDelayed(() -> { if (layer == old) clear(); }, FADE_HOLD_MS + FADE_OUT_MS);
     }
     private static void clear() {
-        fadingLayer = null;
+        fadingLayer = fadingOutLayer = null;
+        waitingTrack = "";
         ++freezeGeneration;
         frozenInAod = thawPending = false;
         dropFrozenFrame();
