@@ -102,7 +102,18 @@ final class CanvasBackground {
             try {
                 boolean interactive = context.getSystemService(PowerManager.class).isInteractive();
                 boolean locked = context.getSystemService(KeyguardManager.class).isKeyguardLocked();
-                Bundle config = context.getContentResolver().call(CanvasProvider.URI, "query", null, null);
+                Bundle queried;
+                try { queried = context.getContentResolver().call(CanvasProvider.URI, "query", null, null); }
+                catch (RuntimeException e) { queried = null; }
+                final Bundle config = queried;
+                // HyperOS freezes the app's own process ~30s after the unlock, and its provider stops
+                // answering. That is not Canvas switched off: tearing down here lost the frame the
+                // AOD was to show, and it fell back to the wallpaper blur.
+                if (config == null && frozenInAod) {
+                    worker.removeCallbacks(this);
+                    worker.postDelayed(this, delay);
+                    return;
+                }
                 boolean enabled = config != null && config.getBoolean("enabled");
                 showInPill = config != null && config.getBoolean("showInPill");
                 keepCacheClient(enabled && interactive && locked);
@@ -111,8 +122,10 @@ final class CanvasBackground {
                     boolean temporary = enabled;
                     main.post(() -> {
                         backdropAllowed = false; artworkFallback = false;
-                        // Big artwork and lyrics keep the same frozen Canvas backdrop in AOD.
-                        if (enabled && !interactive && locked && firstFrame && presentationVisible) {
+                        // At the unlock the Canvas pauses, frozen and blurred on that frame, and stays
+                        // for the AOD; the next lock screen plays it on. Torn down at the unlock,
+                        // the AOD had nothing to freeze and showed the wallpaper blur.
+                        if (enabled && (!locked || !interactive) && (frozenInAod || firstFrame && presentationVisible)) {
                             freezeForAod();
                             host(true, true);
                         } else captureThen(() -> { clear(); host(false, temporary); });
@@ -185,7 +198,7 @@ final class CanvasBackground {
                         recordRenderState();
                     });
                 }
-            } catch (Throwable t) { keepCacheClient(false); android.util.Log.w("MCCanvas", "Canvas background unavailable", t); main.post(() -> { artworkFallback = false; clear(); host(false, true); }); }
+            } catch (Throwable t) { keepCacheClient(false); android.util.Log.w("MCCanvas", "Canvas background unavailable", t); main.post(() -> { if (frozenInAod) return; artworkFallback = false; clear(); host(false, true); }); }
             worker.removeCallbacks(this);
             worker.postDelayed(this, delay);
         }
@@ -262,7 +275,10 @@ final class CanvasBackground {
                     return true;
                 }
                 @Override public void onSurfaceTextureUpdated(SurfaceTexture t) {
-                    if (texture == created) finishThaw();
+                    // Called from TextureView's own draw, while the layer walks its children:
+                    // taking the frozen frame out here left a null child in that walk and
+                    // crashed SystemUI. It goes after this frame instead.
+                    if (texture == created && thawPending) main.post(() -> { if (texture == created) finishThaw(); });
                 }
             });
         }
@@ -560,6 +576,11 @@ final class CanvasBackground {
             if (bitmap != null) bitmap.recycle();
             return;
         }
+        // Taken after the keyguard has gone (frozen at the unlock), TextureView hands back a blank
+        // frame, and the AOD showed the wallpaper blur through it. Opaque video has no clear pixel.
+        if (bitmap != null && bitmap.getConfig() != Bitmap.Config.HARDWARE
+                && Color.alpha(bitmap.getPixel(bitmap.getWidth() / 2, bitmap.getHeight() / 2)) == 0
+                && Color.alpha(bitmap.getPixel(bitmap.getWidth() / 4, bitmap.getHeight() / 4)) == 0) { bitmap.recycle(); bitmap = null; }
         if (bitmap == null) return; // Retain the paused surface if a capture is unavailable.
         dropFrozenFrame();
         frozenBitmap = bitmap;
