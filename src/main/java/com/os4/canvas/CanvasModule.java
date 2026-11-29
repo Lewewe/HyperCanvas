@@ -46,6 +46,22 @@ public final class CanvasModule extends XposedModule {
                     if (view instanceof android.view.View) CanvasBackground.track((android.view.View) view);
                     return result;
                 });
+                try {
+                    // shortcut: the tiny clocks keep their own copy (com.miui.clock.tiny.utils); add it if one is used.
+                    Method pass = Class.forName("com.miui.clock.utils.MiuiBlurUtils", false, param.getDefaultClassLoader())
+                            .getDeclaredMethod("setPassWindowBlurEnabled", android.view.View.class, boolean.class);
+                    hook(pass).intercept(chain -> {
+                        Object[] args = chain.getArgs().toArray();
+                        args[1] = ClockGlass.filter((android.view.View) args[0], (Boolean) args[1]);
+                        return chain.proceed(args);
+                    });
+                    // The media card lives in a SystemUI plugin: caught at the framework call.
+                    hook(android.view.View.class.getMethod("setPassWindowBlurEnabled", boolean.class)).intercept(chain -> {
+                        Object[] args = chain.getArgs().toArray();
+                        args[0] = ClockGlass.filterView((android.view.View) chain.getThisObject(), (Boolean) args[0]);
+                        return chain.proceed(args);
+                    });
+                } catch (Throwable t) { trace("Clock glass hook unavailable: " + t); }
             }
         } catch (Throwable t) { trace("Extension hooks unavailable: " + t); }
     }

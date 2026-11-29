@@ -78,7 +78,13 @@ final class CanvasBackground {
     private static String diagnosticTrack;
     private static boolean artworkFallback;
     private static boolean backdropAllowed;
-    private static volatile boolean showInPill;
+    private static volatile boolean showInPill, clockGlass;
+    /** The clock's glass samples the video only while it is in full view (see ClockGlass). */
+    private static void syncClockGlass() {
+        main.post(() -> ClockGlass.set(clockGlass && layer != null && firstFrame && glVideo == null
+                && layer != fadingLayer && presentationVisible && !frozenInAod && layer.getVisibility() == View.VISIBLE,
+                layer != null ? layer.getRootView() : null));
+    }
     static void track(View value) { main.post(() -> clock = new WeakReference<>(value)); }
     static void start(Context value) {
         if (context != null) return;
@@ -116,6 +122,8 @@ final class CanvasBackground {
                 }
                 boolean enabled = config != null && config.getBoolean("enabled");
                 showInPill = config != null && config.getBoolean("showInPill");
+                clockGlass = config != null && config.getBoolean("clockGlass");
+                syncClockGlass();
                 keepCacheClient(enabled && interactive && locked);
                 if (!enabled || !interactive || !locked) {
                     watch(null);
@@ -462,6 +470,7 @@ final class CanvasBackground {
                 // Faded in only once the host says to show it: fading in on the first frame and
                 // hiding at this answer flashed the video on every wake with the player in the pill.
                 if (presentationVisible && firstFrame && layer != null && layer != fadingLayer && layer.getAlpha() < 1f) fadeIn();
+                syncClockGlass();
                 worker.post(() -> {
                     try {
                         if (player == null || !firstFrame) return;
@@ -544,6 +553,7 @@ final class CanvasBackground {
         if (frozenInAod || videoView() == null || layer == null) return;
         frozenInAod = true;
         thawPending = false;
+        syncClockGlass();
         long capture = ++freezeGeneration;
         worker.post(() -> {
             try { if (player != null && player.isPlaying()) player.pause(); }
@@ -650,6 +660,7 @@ final class CanvasBackground {
         }
         if (fadingLayer == old) return;
         fadingLayer = old;
+        syncClockGlass();
         // Keyed to the layer alone: playIfReady() moves `generation` on a mere surface rebuild,
         // and a fade that bailed on that left fadingLayer set - every later track kept the video.
         main.postDelayed(() -> {
@@ -673,6 +684,7 @@ final class CanvasBackground {
         final CanvasGlVideoView oldGl = glVideo;
         ++generation; firstFrame = false; desired = "";
         layer = null; keyguardAbove = null; texture = null; glVideo = null; dim = null; videoW = videoH = 0;
+        syncClockGlass();
         // Stop the decoder before releasing its output surface or detaching the GL view.
         worker.post(() -> {
             dispose();
