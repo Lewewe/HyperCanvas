@@ -24,6 +24,9 @@ final class ClockGlass {
     private static Method pass, passing, containBelow;
     private static Field shutBelow;
 
+    /** Whether the lock screen's glass samples the Canvas right now. */
+    static boolean active() { return inWindow; }
+
     /** From the hook on com.miui.clock.utils.MiuiBlurUtils.setPassWindowBlurEnabled(View, boolean). */
     static boolean filter(View view, boolean enabled) {
         if (view == null) return enabled;
@@ -78,11 +81,11 @@ final class ClockGlass {
                 others.clear();
             }
         } catch (ReflectiveOperationException e) {
-            android.util.Log.w("MCCanvas", "Glass switch failed", e);
+            CanvasModule.note("Glass switch failed: " + e);
         } finally {
             switching = false;
         }
-        android.util.Log.w("MCCanvas", "Lock screen glass samples " + (value ? "the Canvas" : "the wallpaper")
+        CanvasModule.note("Lock screen glass samples " + (value ? "the Canvas" : "the wallpaper")
                 + ", clock " + (clockInWindow ? "too" : "not") + " (" + others.size() + " views)");
     }
 

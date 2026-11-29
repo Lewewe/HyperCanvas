@@ -22,6 +22,7 @@ public final class CanvasModule extends XposedModule {
         String pkg = param.getPackageName();
         if (!pkg.equals("com.spotify.music") && !pkg.equals("com.android.systemui")) return;
         processPackage = pkg;
+        loaded = this;
         trace("Loaded into " + pkg);
         try {
             Method attach = Application.class.getDeclaredMethod("attach", Context.class);
@@ -62,6 +63,31 @@ public final class CanvasModule extends XposedModule {
                         return chain.proceed(args);
                     });
                 } catch (Throwable t) { trace("Clock glass hook unavailable: " + t); }
+                try {
+                    // The AOD hands the cards, notifications and buttons a dark fill, frame by frame; over
+                    // a Canvas they keep the lock screen's glass instead, so those frames reach no one.
+                    Class<?> aod = Class.forName("com.android.systemui.statusbar.notification.fullaod.NotifiFullAodController",
+                            false, param.getDefaultClassLoader());
+                    Field listeners = aod.getDeclaredField("mListeners");
+                    listeners.setAccessible(true);
+                    Class<?> transition = Class.forName(aod.getName() + "$FullAodTransitionListener", false, param.getDefaultClassLoader());
+                    Field owner = null;
+                    for (Field f : transition.getDeclaredFields()) if (f.getType() == aod) { owner = f; break; }
+                    if (owner == null) throw new NoSuchFieldException("FullAodTransitionListener.this$0");
+                    owner.setAccessible(true);
+                    final Field outer = owner;
+                    for (Method m : transition.getDeclaredMethods()) {
+                        if (!m.getName().equals("onUpdate") && !m.getName().equals("onComplete")) continue;
+                        hook(m).intercept(chain -> {
+                            if (!ClockGlass.active()) return chain.proceed();
+                            Object controller = outer.get(chain.getThisObject());
+                            Object kept = listeners.get(controller);
+                            listeners.set(controller, new java.util.ArrayList<>());
+                            try { return chain.proceed(); }
+                            finally { listeners.set(controller, kept); }
+                        });
+                    }
+                } catch (Throwable t) { trace("AOD glass hook unavailable: " + t); }
             }
         } catch (Throwable t) { trace("Extension hooks unavailable: " + t); }
     }
@@ -101,6 +127,9 @@ public final class CanvasModule extends XposedModule {
         options.setShareIdentityEnabled(true);
         context.sendBroadcast(intent, null, options.toBundle());
     }
+    /** SystemUI drops android.util.Log lines from module code; LSPosed's log keeps them. */
+    static volatile CanvasModule loaded;
+    static void note(String message) { CanvasModule m = loaded; if (m != null) m.trace(message); }
     private synchronized void trace(String message) {
         log(Log.INFO, "MCCanvas", message);
         try {
