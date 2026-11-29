@@ -52,14 +52,19 @@ public final class CanvasModule extends XposedModule {
                     Method pass = Class.forName("com.miui.clock.utils.MiuiBlurUtils", false, param.getDefaultClassLoader())
                             .getDeclaredMethod("setPassWindowBlurEnabled", android.view.View.class, boolean.class);
                     hook(pass).intercept(chain -> {
-                        Object[] args = chain.getArgs().toArray();
-                        args[1] = ClockGlass.filter((android.view.View) args[0], (Boolean) args[1]);
-                        return chain.proceed(args);
+                        Object result = chain.proceed();
+                        ClockGlass.clockContainer((android.view.View) chain.getArg(0), (Boolean) chain.getArg(1));
+                        return result;
                     });
-                    // The media card lives in a SystemUI plugin: caught at the framework call.
+                    // The media card lives in a SystemUI plugin: caught at the framework calls.
                     hook(android.view.View.class.getMethod("setPassWindowBlurEnabled", boolean.class)).intercept(chain -> {
+                        Object result = chain.proceed();
+                        ClockGlass.dressed((android.view.View) chain.getThisObject(), (Boolean) chain.getArg(0));
+                        return result;
+                    });
+                    hook(android.view.View.class.getMethod("disableMiBackgroundContainBelow", boolean.class)).intercept(chain -> {
                         Object[] args = chain.getArgs().toArray();
-                        args[0] = ClockGlass.filterView((android.view.View) chain.getThisObject(), (Boolean) args[0]);
+                        args[0] = ClockGlass.filterBelow((android.view.View) chain.getThisObject(), (Boolean) args[0]);
                         return chain.proceed(args);
                     });
                 } catch (Throwable t) { trace("Clock glass hook unavailable: " + t); }

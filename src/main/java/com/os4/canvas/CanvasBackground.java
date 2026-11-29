@@ -40,8 +40,6 @@ final class CanvasBackground {
     private static FrameLayout frozenLayer;
     /** The layer playing out its fade for a track without Canvas, if one is. */
     private static FrameLayout fadingLayer;
-    /** The fading layer once its alpha starts to drop: the glass goes back to the wallpaper then. */
-    private static FrameLayout fadingOutLayer;
     private static final long FADE_HOLD_MS = 350L, FADE_OUT_MS = 350L;
     private static View frozenDim;
     private static android.graphics.Bitmap frozenBitmap;
@@ -89,10 +87,9 @@ final class CanvasBackground {
             // A live GL surface is not part of SystemUI's drawing; its frozen snapshot is.
             boolean drawn = glVideo == null || frozenInAod && frozenImage != null;
             boolean framed = firstFrame || thawPending && frozenImage != null;
-            // Only over a fully drawn layer: sampling a half-faded one inside the window, with no
-            // wallpaper there, flashed the card and clock black as a Canvas came or went.
-            boolean shown = layer != null && framed && drawn && layer != fadingOutLayer
-                    && layer.getAlpha() >= 0.99f && presentationVisible && surface.getVisibility() == View.VISIBLE;
+            // Fading in or out too: the glass blends the wallpaper and the video at its alpha.
+            boolean shown = layer != null && framed && drawn
+                    && presentationVisible && surface.getVisibility() == View.VISIBLE;
             ClockGlass.set(shown, shown && clockGlass, layer != null ? layer.getRootView() : null);
         });
     }
@@ -449,7 +446,7 @@ final class CanvasBackground {
      */
     private static void fadeIn() {
         if (layer == null) return;
-        layer.animate().alpha(1f).setDuration(FADE_IN_MS).withEndAction(CanvasBackground::syncClockGlass).start();
+        layer.animate().alpha(1f).setDuration(FADE_IN_MS).start();
         if (glVideo == null) return;
         if (thawPending) glVideo.setAlpha(1f);
         else glVideo.animate().alpha(1f).setDuration(FADE_IN_MS).start();
@@ -724,8 +721,6 @@ final class CanvasBackground {
         // and a fade that bailed on that left fadingLayer set - every later track kept the video.
         main.postDelayed(() -> {
             if (layer != old) return;
-            fadingOutLayer = old;
-            syncClockGlass();
             // The GL surface ignores its parent's alpha, so it fades on its own.
             if (glVideo != null) glVideo.animate().alpha(0f).setDuration(FADE_OUT_MS).start();
             old.animate().alpha(0f).setDuration(FADE_OUT_MS).start();
@@ -735,7 +730,7 @@ final class CanvasBackground {
         main.postDelayed(() -> { if (layer == old) clear(); }, FADE_HOLD_MS + FADE_OUT_MS);
     }
     private static void clear() {
-        fadingLayer = fadingOutLayer = null;
+        fadingLayer = null;
         waitingTrack = "";
         ++freezeGeneration;
         frozenInAod = thawPending = false;
