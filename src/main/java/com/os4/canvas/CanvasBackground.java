@@ -86,7 +86,8 @@ final class CanvasBackground {
             View surface = frozenInAod && frozenLayer != null ? frozenLayer : layer;
             // A live GL surface is not part of SystemUI's drawing; its frozen snapshot is.
             boolean drawn = glVideo == null || frozenInAod && frozenImage != null;
-            boolean shown = layer != null && firstFrame && drawn && layer != fadingLayer
+            boolean framed = firstFrame || thawPending && frozenImage != null;
+            boolean shown = layer != null && framed && drawn && layer != fadingLayer
                     && presentationVisible && surface.getVisibility() == View.VISIBLE;
             ClockGlass.set(shown, shown && clockGlass, layer != null ? layer.getRootView() : null);
         });
@@ -201,6 +202,13 @@ final class CanvasBackground {
                         artworkFallback = false;
                         normalDim = result.getInt("dim", 35); coverDim = result.getInt("coverDim", 45); blur = result.getInt("blur", 18);
                         if (!track.equals(currentTrack) || !url.equals(desired)) {
+                            // From one Canvas to the next, the last frame stays until the new video's first:
+                            // cut away, the wallpaper's cover change and a dark card flashed between them.
+                            // shortcut: TextureView only, its capture is synchronous; GL still cuts away.
+                            if (glVideo == null && !track.equals(currentTrack) && !frozenInAod) {
+                                captureThen(() -> { });
+                                if (handoffFrame != null) handoffTrack = track;
+                            }
                             clear(); currentTrack = track; desired = url; ensureLayer(); playIfReady();
                         } else if (layer == null || !layer.isAttachedToWindow()) { clear(); currentTrack = track; desired = url; ensureLayer(); playIfReady(); }
                         if (firstFrame) host(true, false);
@@ -534,10 +542,20 @@ final class CanvasBackground {
             glVideo.snapshot(keep);
             main.postDelayed(once, 300L);
         } else if (texture != null && texture.isAvailable()) {
-            Bitmap bitmap = null;
-            try { bitmap = texture.getBitmap(); } catch (IllegalStateException ignored) { }
-            keep.accept(bitmap);
+            keep.accept(textureFrame());
         } else once.run();
+    }
+    private static Bitmap textureFrame() {
+        if (texture == null || !texture.isAvailable() || texture.getWidth() <= 0 || texture.getHeight() <= 0) return null;
+        // getBitmap omits TextureView's display transform. Preserve the decoder aspect
+        // here and let CENTER_CROP reproduce the live video's crop on the frozen layer.
+        int sourceWidth = videoW > 0 ? videoW : texture.getWidth();
+        int sourceHeight = videoH > 0 ? videoH : texture.getHeight();
+        float scale = Math.min(1f, 1024f / Math.max(sourceWidth, sourceHeight));
+        int width = Math.max(1, Math.round(sourceWidth * scale));
+        int height = Math.max(1, Math.round(sourceHeight * scale));
+        try { return texture.getBitmap(width, height); }
+        catch (IllegalStateException e) { return null; }
     }
     /** Puts the held frame into a new layer for the same Canvas; the first frame takes it away. */
     private static void showHandoff() {
@@ -554,6 +572,7 @@ final class CanvasBackground {
         thawPending = true;
         if (presentationVisible) layer.setAlpha(1f);
         drawEffects();
+        syncClockGlass();
     }
     private static void freezeForAod() {
         if (frozenInAod || videoView() == null || layer == null) return;
@@ -572,19 +591,7 @@ final class CanvasBackground {
         if (glVideo != null) {
             glVideo.snapshot(bitmap -> installFrozenFrame(bitmap, capture));
         } else {
-            Bitmap bitmap = null;
-            if (texture.isAvailable() && texture.getWidth() > 0 && texture.getHeight() > 0) {
-                // getBitmap omits TextureView's display transform. Preserve the decoder aspect
-                // here and let CENTER_CROP reproduce the live video's crop on the frozen layer.
-                int sourceWidth = videoW > 0 ? videoW : texture.getWidth();
-                int sourceHeight = videoH > 0 ? videoH : texture.getHeight();
-                float scale = Math.min(1f, 1024f / Math.max(sourceWidth, sourceHeight));
-                int width = Math.max(1, Math.round(sourceWidth * scale));
-                int height = Math.max(1, Math.round(sourceHeight * scale));
-                try { bitmap = texture.getBitmap(width, height); }
-                catch (IllegalStateException ignored) { }
-            }
-            installFrozenFrame(bitmap, capture);
+            installFrozenFrame(textureFrame(), capture);
         }
     }
     private static void installFrozenFrame(Bitmap bitmap, long capture) {
@@ -635,10 +642,21 @@ final class CanvasBackground {
         if (glVideo != null) glVideo.requestPresentation();
         else finishThaw(); // TextureView retains its last buffer on the compatible path.
     }
+    private static final long THAW_FADE_MS = 400L;
+    /** The held frame fades into the playing video: the next Canvas, or the same one after an unlock or the AOD. */
     private static void finishThaw() {
         if (!thawPending || frozenInAod) return;
         thawPending = false;
-        dropFrozenFrame();
+        final View held = frozenLayer != null ? frozenLayer : frozenImage;
+        if (held == null || !held.isAttachedToWindow() || !presentationVisible) { dropFrozenFrame(); return; }
+        final long freeze = freezeGeneration;
+        held.animate().alpha(0f).setDuration(THAW_FADE_MS)
+                .setInterpolator(new android.view.animation.PathInterpolator(0.4f, 0f, 0.2f, 1f))
+                .withEndAction(() -> {
+                    // A new freeze or handoff since has its own frame; leave that one alone.
+                    if (freeze == freezeGeneration && (held == frozenLayer || held == frozenImage) && !thawPending)
+                        dropFrozenFrame();
+                }).start();
     }
     private static void dropFrozenFrame() {
         if (frozenImage != null) {
