@@ -11,7 +11,8 @@ import java.util.WeakHashMap;
 /**
  * The lock screen's glass and blur (clock, media card, notifications) sample through SystemUI's
  * window, so they see the wallpaper under the Canvas. While the Canvas shows, they sample inside
- * the window instead, the way the ColorOS pill's glass does, and so take in the video.
+ * the window instead, the way the ColorOS pill's glass does, and so take in the video. The card
+ * and notifications always do; the clock only with the host's clockGlass setting.
  */
 final class ClockGlass {
     /** Each clock blur container and the pass-through SystemUI last asked for it. */
@@ -19,7 +20,7 @@ final class ClockGlass {
     /** Every other keyguard view sampling through the window: whether it shut out what is below. */
     private static final Map<View, Boolean> others = new WeakHashMap<>();
     private static WeakReference<View> keyguardRoot = new WeakReference<>(null);
-    private static boolean inWindow, switching;
+    private static boolean inWindow, clockInWindow, switching;
     private static Method pass, passing, containBelow;
     private static Field shutBelow;
 
@@ -27,7 +28,7 @@ final class ClockGlass {
     static boolean filter(View view, boolean enabled) {
         if (view == null) return enabled;
         synchronized (asked) { asked.put(view, enabled); }
-        return enabled && !inWindow;
+        return enabled && !clockInWindow;
     }
 
     /** From the hook on View.setPassWindowBlurEnabled: a card or notification dressed again. */
@@ -39,9 +40,9 @@ final class ClockGlass {
         return false;
     }
 
-    /** Main thread. [root] is the keyguard's root view. */
-    static void set(boolean value, View root) {
-        if (inWindow == value) return;
+    /** Main thread. [root] is the keyguard's root view; [clock] is only ever on with [value]. */
+    static void set(boolean value, boolean clock, View root) {
+        if (inWindow == value && clockInWindow == clock) return;
         switching = true;
         try {
             if (pass == null) {
@@ -53,16 +54,18 @@ final class ClockGlass {
                     shutBelow.setAccessible(true);
                 } catch (NoSuchFieldException e) { shutBelow = null; }
             }
-            inWindow = value;
-            synchronized (asked) {
+            if (clockInWindow != clock) synchronized (asked) {
+                clockInWindow = clock;
                 for (Map.Entry<View, Boolean> entry : asked.entrySet()) {
                     if (!entry.getValue()) continue;
-                    pass.invoke(entry.getKey(), !value);
+                    pass.invoke(entry.getKey(), !clock);
                     // SystemUI shuts out what is drawn below the container; the video is drawn there.
-                    containBelow.invoke(entry.getKey(), !value);
+                    containBelow.invoke(entry.getKey(), !clock);
                     entry.getKey().invalidate();
                 }
             }
+            if (inWindow == value) return;
+            inWindow = value;
             if (value) {
                 keyguardRoot = new WeakReference<>(root);
                 if (root != null) collect(root);
@@ -80,7 +83,7 @@ final class ClockGlass {
             switching = false;
         }
         android.util.Log.w("MCCanvas", "Lock screen glass samples " + (value ? "the Canvas" : "the wallpaper")
-                + " (" + asked.size() + " clock, " + others.size() + " other)");
+                + ", clock " + (clockInWindow ? "too" : "not") + " (" + others.size() + " views)");
     }
 
     private static void collect(View view) throws ReflectiveOperationException {

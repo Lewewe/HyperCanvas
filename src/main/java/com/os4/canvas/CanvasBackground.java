@@ -79,11 +79,13 @@ final class CanvasBackground {
     private static boolean artworkFallback;
     private static boolean backdropAllowed;
     private static volatile boolean showInPill, clockGlass;
-    /** The clock's glass samples the video only while it is in full view (see ClockGlass). */
+    /** The lock screen's glass samples the video only while it is in full view (see ClockGlass). */
     private static void syncClockGlass() {
-        main.post(() -> ClockGlass.set(clockGlass && layer != null && firstFrame && glVideo == null
-                && layer != fadingLayer && presentationVisible && !frozenInAod && layer.getVisibility() == View.VISIBLE,
-                layer != null ? layer.getRootView() : null));
+        main.post(() -> {
+            boolean shown = layer != null && firstFrame && glVideo == null && layer != fadingLayer
+                    && presentationVisible && !frozenInAod && layer.getVisibility() == View.VISIBLE;
+            ClockGlass.set(shown, shown && clockGlass, layer != null ? layer.getRootView() : null);
+        });
     }
     static void track(View value) { main.post(() -> clock = new WeakReference<>(value)); }
     static void start(Context value) {
