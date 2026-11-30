@@ -141,12 +141,15 @@ final class CanvasBackground {
                         // At the unlock the Canvas pauses, frozen and blurred on that frame, and stays
                         // for the AOD; the next lock screen plays it on. Torn down at the unlock,
                         // the AOD had nothing to freeze and showed the wallpaper blur.
+                        onHome = enabled && interactive && !locked;
                         if (enabled && (!locked || !interactive) && (frozenInAod || firstFrame && presentationVisible)) {
                             freezeForAod();
                             host(true, true);
                         } else captureThen(() -> { clear(); host(false, temporary); });
+                        showFrozen();
                     });
                 } else {
+                    onHome = false;
                     delay = 700L;
                     MediaSessionManager sessions = context.getSystemService(MediaSessionManager.class);
                     MediaController selected = null;
@@ -510,9 +513,9 @@ final class CanvasBackground {
                 large = result != null && result.getBoolean("canvasLarge");
                 bouncerVisible = result != null && result.getBoolean("canvasBouncer");
                 presentationVisible = result == null || result.getBoolean("canvasVisible", true);
-                if (layer != null) layer.setVisibility(presentationVisible
+                if (layer != null) layer.setVisibility(presentationVisible && !onHome
                         && (!frozenInAod || frozenLayer == null) ? View.VISIBLE : View.INVISIBLE);
-                if (frozenLayer != null) frozenLayer.setVisibility(presentationVisible ? View.VISIBLE : View.INVISIBLE);
+                if (frozenLayer != null) frozenLayer.setVisibility(presentationVisible && !onHome ? View.VISIBLE : View.INVISIBLE);
                 // Faded in only once the host says to show it: fading in on the first frame and
                 // hiding at this answer flashed the video on every wake with the player in the pill.
                 if (presentationVisible && firstFrame && layer != null && layer != fadingLayer && layer.getAlpha() < 1f) fadeIn();
@@ -655,13 +658,24 @@ final class CanvasBackground {
             ViewGroup parent = (ViewGroup) root;
             int index = keyguardAbove != null ? parent.indexOfChild(keyguardAbove) : 0;
             parent.addView(frozenLayer, index, new ViewGroup.LayoutParams(-1, -1));
-            frozenLayer.setVisibility(presentationVisible ? View.VISIBLE : View.INVISIBLE);
+            frozenLayer.setVisibility(presentationVisible && !onHome ? View.VISIBLE : View.INVISIBLE);
             layer.setVisibility(View.INVISIBLE);
         } else {
             layer.addView(frozenImage, 1, new FrameLayout.LayoutParams(-1, -1));
             videoView().setVisibility(View.INVISIBLE);
         }
         drawEffects();
+        syncClockGlass();
+    }
+    /**
+     * Unlocked and awake, the frame held for the AOD sat in the shade's window: pulling down the
+     * notifications or control centre over the home screen showed it, and the glass took it in.
+     */
+    private static volatile boolean onHome;
+    private static void showFrozen() {
+        int visibility = presentationVisible && !onHome ? View.VISIBLE : View.INVISIBLE;
+        if (frozenLayer != null) frozenLayer.setVisibility(visibility);
+        else if (layer != null && frozenInAod) layer.setVisibility(visibility);
         syncClockGlass();
     }
     private static void restoreFromAod() {
