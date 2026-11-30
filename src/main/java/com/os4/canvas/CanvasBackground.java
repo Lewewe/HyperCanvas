@@ -125,7 +125,7 @@ final class CanvasBackground {
                 // AOD was to show, and it fell back to the wallpaper blur.
                 if (config == null && frozenInAod) {
                     worker.removeCallbacks(this);
-                    worker.postDelayed(this, delay);
+                    if (interactive) worker.postDelayed(this, delay);
                     return;
                 }
                 boolean enabled = config != null && config.getBoolean("enabled");
@@ -134,6 +134,11 @@ final class CanvasBackground {
                 syncClockGlass();
                 keepCacheClient(enabled && interactive && locked);
                 if (!enabled || !interactive || !locked) {
+                    // Screen off: one pass to freeze or clear, then no polling until SCREEN_ON or a
+                    // config change wakes the tick. Every 5s here kept SystemUI busy all night: a
+                    // provider round trip, a capture and an ordered broadcast to HMC-E each time.
+                    if (!interactive) delay = 0L;
+                    else if (!locked) delay = 30_000L;
                     watch(null);
                     boolean temporary = enabled;
                     main.post(() -> {
@@ -230,7 +235,7 @@ final class CanvasBackground {
                 }
             } catch (Throwable t) { keepCacheClient(false); android.util.Log.w("MCCanvas", "Canvas background unavailable", t); main.post(() -> { if (frozenInAod) return; artworkFallback = false; clear(); host(false, true); }); }
             worker.removeCallbacks(this);
-            worker.postDelayed(this, delay);
+            if (delay > 0L) worker.postDelayed(this, delay);
         }
     };
     static String identity(MediaMetadata metadata) {
