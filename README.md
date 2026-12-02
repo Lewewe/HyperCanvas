@@ -3,12 +3,15 @@
 <div align="center">
   <img src="docs/images/app-icon.png" alt="HyperCanvas app icon" width="128" height="128" />
   <h1>HyperCanvas</h1>
-  <p><strong>Your Spotify track's Canvas video, playing behind the HyperOS 4 lock screen.</strong></p>
+  <p><strong>Bring Spotify Canvas to the HyperOS 4 lock screen</strong></p>
   <p>
     <a href="https://github.com/Lewewe/HyperCanvas/releases"><img alt="Download" src="https://img.shields.io/github/v/release/Lewewe/HyperCanvas?include_prereleases&amp;style=flat-square&amp;label=Download&amp;color=f38caf" /></a>
     <a href="https://t.me/HyperMusicCoverEnhanced"><img alt="Official Telegram group" src="https://img.shields.io/badge/Telegram-Official_group-26A5E4?style=flat-square&amp;logo=telegram" /></a>
     <a href="https://t.me/HyperMusicCoverEnhancedChannel"><img alt="Official Telegram channel" src="https://img.shields.io/badge/Telegram-Official_channel-26A5E4?style=flat-square&amp;logo=telegram" /></a>
     <a href="LICENSE"><img alt="License AGPL-3.0" src="https://img.shields.io/badge/License-AGPL--3.0-ffaaa3?style=flat-square" /></a>
+    <a href="https://github.com/Lewewe/HyperCanvas">
+    <img src="https://img.shields.io/github/stars/Lewewe/HyperCanvas?style=for-the-badge&logo=github&label=Star&color=yellow" alt="Star on GitHub">
+    </a>
   </p>
 </div>
 
@@ -19,10 +22,10 @@
 
 | | |
 | --- | --- |
-| 🎬 **Canvas background** | The looping video Spotify shows for the current track plays behind the lock screen player |
-| 🌫️ **Blur & dim** | Opening the big cover art or the lyrics blurs and darkens the video smoothly |
-| ⏸️ **Smart pause** | Stops when the music stops or the password screen comes up, and holds a still frame on the AOD |
-| 💾 **Small cache** | No more than three videos are kept on the phone |
+| 🎬 **Canvas background** | The looping video Spotify made for the current track plays behind the lock screen player, just like in the Spotify app |
+| 🌫️ **Blur & dim** | Open the big cover art or the lyrics and the video blurs and darkens smoothly, so they stay easy to read |
+| ⏸️ **Smart pause** | Stops when the music stops or the password screen comes up, and holds a still frame on the AOD to save battery |
+| 💾 **Small cache** | Keeps no more than three videos on the phone, so it never eats your storage |
 | ⚙️ **Two renderers** | TextureView by default. OpenGL ES with GPU blur is there to try, but still experimental |
 
 A track with no Canvas just keeps the usual artwork background.
@@ -54,4 +57,4 @@ Still experimental. It's been tested on a Xiaomi 17 Pro, so other phones and oth
 
 The OpenGL ES renderer started from [puhboo's HyperCanvas work](https://github.com/puhboo/HyperCanvas/commit/4c9fa0a0e7aa1883e41c50aece308be11be0f270).
 
-License: [AGPL-3.0](LICENSE)
+Support development: [Ko-fi](https://ko-fi.com/yzc26623) (international) · [Afdian](https://afdian.com/a/yzc26623) (mainland China) · License: [AGPL-3.0](LICENSE)

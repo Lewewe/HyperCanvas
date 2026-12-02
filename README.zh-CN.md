@@ -3,12 +3,15 @@
 <div align="center">
   <img src="docs/images/app-icon.png" alt="HyperCanvas 应用图标" width="128" height="128" />
   <h1>HyperCanvas</h1>
-  <p><strong>让 Spotify 歌曲的 Canvas 视频在 HyperOS 4 锁屏背后播放。</strong></p>
+  <p><strong>把 Spotify Canvas 带到 HyperOS 4 锁屏</strong></p>
   <p>
     <a href="https://github.com/Lewewe/HyperCanvas/releases"><img alt="下载" src="https://img.shields.io/github/v/release/Lewewe/HyperCanvas?include_prereleases&amp;style=flat-square&amp;label=Download&amp;color=f38caf" /></a>
     <a href="https://t.me/HyperMusicCoverEnhanced"><img alt="官方 Telegram 群组" src="https://img.shields.io/badge/Telegram-Official_group-26A5E4?style=flat-square&amp;logo=telegram" /></a>
     <a href="https://t.me/HyperMusicCoverEnhancedChannel"><img alt="官方 Telegram 频道" src="https://img.shields.io/badge/Telegram-Official_channel-26A5E4?style=flat-square&amp;logo=telegram" /></a>
     <a href="LICENSE"><img alt="AGPL-3.0 许可证" src="https://img.shields.io/badge/License-AGPL--3.0-ffaaa3?style=flat-square" /></a>
+    <a href="https://github.com/Lewewe/HyperCanvas">
+    <img src="https://img.shields.io/github/stars/Lewewe/HyperCanvas?style=for-the-badge&logo=github&label=Star&color=yellow" alt="在 GitHub 上 Star">
+    </a>
   </p>
 </div>
 
@@ -19,10 +22,10 @@
 
 | | |
 | --- | --- |
-| 🎬 **Canvas 背景** | Spotify 为当前歌曲准备的循环短视频，会在锁屏播放器后面播放 |
-| 🌫️ **模糊与暗化** | 打开大封面或歌词时，视频会平滑地变模糊、变暗 |
-| ⏸️ **智能暂停** | 音乐暂停或进入密码界面时一起停下，息屏显示时停在当前画面 |
-| 💾 **小缓存** | 手机上最多只留三个视频 |
+| 🎬 **Canvas 背景** | Spotify 为当前歌曲准备的循环短视频，会在锁屏播放器后面播放，就像在 Spotify 应用里一样 |
+| 🌫️ **模糊与暗化** | 打开大封面或歌词时，视频会平滑地变模糊、变暗，内容依然清楚好读 |
+| ⏸️ **智能暂停** | 音乐暂停或进入密码界面时一起停下，息屏显示时停在当前画面，更省电 |
+| 💾 **小缓存** | 手机上最多只留三个视频，不会占用太多空间 |
 | ⚙️ **两种渲染器** | 默认用 TextureView；带 GPU 模糊的 OpenGL ES 也可以试，但还在实验阶段 |
 
 歌曲没有 Canvas 时，照常显示封面背景。
@@ -54,4 +57,4 @@
 
 OpenGL ES 渲染器最初来自 [puhboo 的 HyperCanvas 实现](https://github.com/puhboo/HyperCanvas/commit/4c9fa0a0e7aa1883e41c50aece308be11be0f270)。
 
-许可证：[AGPL-3.0](LICENSE)
+支持开发：[Ko-fi](https://ko-fi.com/yzc26623)（国际）· [爱发电](https://afdian.com/a/yzc26623)（中国大陆）· 许可证：[AGPL-3.0](LICENSE)
