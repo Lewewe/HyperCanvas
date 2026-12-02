@@ -8,8 +8,8 @@ android {
         applicationId = "com.yzc26623.HyperCanvas"
         minSdk = 35
         targetSdk = 37
-        versionCode = 8
-        versionName = "0.1.7-beta"
+        versionCode = 9
+        versionName = "0.1.8-beta"
     }
     buildFeatures { buildConfig = true }
     signingConfigs {
