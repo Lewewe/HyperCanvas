@@ -60,7 +60,10 @@ public final class CanvasProvider extends ContentProvider {
         boolean host = host(), spotify = caller("com.spotify.music"), system = caller("com.android.systemui");
         if (!own && !host && !spotify && !system) throw new SecurityException("Untrusted Canvas bridge caller");
         Bundle out = new Bundle();
-        if ("requestScopes".equals(method)) {
+        if ("schema".equals(method)) {
+            if (!host && !own) throw new SecurityException("Only the host can read the settings page");
+            return Schema.build(getContext(), data == null ? null : data.getString("locale"));
+        } else if ("requestScopes".equals(method)) {
             if (!host && !own) throw new SecurityException("Only the host can request scope approval");
             ScopeRequester.request();
         } else if ("prepareRestart".equals(method)) {

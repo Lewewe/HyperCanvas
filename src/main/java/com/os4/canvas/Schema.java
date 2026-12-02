@@ -1,0 +1,77 @@
+package com.os4.canvas;
+
+import android.content.Context;
+import android.content.res.Configuration;
+import android.os.Bundle;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Locale;
+
+/**
+ * HyperCanvas's settings page as data, for HMC-E's Extensions page to draw (the provider's
+ * {@code schema}). The format is HMC-E's, see its ExtensionSchema.kt. Strings come in the
+ * language tag HMC-E passes, its own.
+ */
+final class Schema {
+    private Schema() {}
+
+    static Bundle build(Context context, String localeTag) {
+        Context c = context;
+        if (localeTag != null) {
+            Configuration config = new Configuration(context.getResources().getConfiguration());
+            config.setLocale(Locale.forLanguageTag(localeTag));
+            c = context.createConfigurationContext(config);
+        }
+        Bundle enabled = item(c, "switch", "enabled", R.string.schema_canvas, R.string.schema_canvas_summary);
+        Bundle renderer = item(c, "choice", "renderer", R.string.schema_renderer, R.string.schema_renderer_summary, "enabled");
+        renderer.putStringArrayList("choices", new ArrayList<>(Arrays.asList(
+            c.getString(R.string.schema_renderer_texture), c.getString(R.string.schema_renderer_gles))));
+        // The OpenGL renderer has its own surface, which the glass cannot sample.
+        Bundle glass = item(c, "switch", "clockGlass", R.string.schema_clock_glass, R.string.schema_clock_glass_summary,
+            "enabled", "renderer=0");
+        Bundle cache = item(c, "text", "count", 0, 0, "enabled");
+        cache.putString("text", c.getString(R.string.schema_cache));
+        Bundle note = item(c, "text", null, 0, 0);
+        note.putString("text", c.getString(R.string.schema_note));
+        ArrayList<Bundle> groups = new ArrayList<>();
+        groups.add(group(c, 0, enabled));
+        groups.add(group(c, R.string.schema_group_display, renderer,
+            item(c, "switch", "showInPill", R.string.schema_show_in_pill, R.string.schema_show_in_pill_summary, "enabled"),
+            glass));
+        groups.add(group(c, R.string.schema_group_effects,
+            slider(c, "dim", R.string.schema_dim, 80, 35, "%"),
+            slider(c, "blur", R.string.schema_cover_blur, 40, 18, ""),
+            slider(c, "coverDim", R.string.schema_cover_dim, 80, 45, "%"),
+            cache));
+        groups.add(group(c, 0, note));
+        Bundle out = new Bundle();
+        out.putParcelableArrayList("groups", groups);
+        return out;
+    }
+
+    private static Bundle item(Context c, String type, String key, int title, int summary, String... requires) {
+        Bundle b = new Bundle();
+        b.putString("type", type);
+        if (key != null) b.putString("key", key);
+        if (title != 0) b.putString("title", c.getString(title));
+        if (summary != 0) b.putString("summary", c.getString(summary));
+        if (requires.length > 0) b.putStringArray("requires", requires);
+        return b;
+    }
+
+    private static Bundle slider(Context c, String key, int title, int max, int detent, String unit) {
+        Bundle b = item(c, "slider", key, title, 0, "enabled");
+        b.putInt("min", 0);
+        b.putInt("max", max);
+        b.putInt("detent", detent);
+        b.putString("unit", unit);
+        return b;
+    }
+
+    private static Bundle group(Context c, int title, Bundle... items) {
+        Bundle b = new Bundle();
+        if (title != 0) b.putString("title", c.getString(title));
+        b.putParcelableArrayList("items", new ArrayList<>(Arrays.asList(items)));
+        return b;
+    }
+}

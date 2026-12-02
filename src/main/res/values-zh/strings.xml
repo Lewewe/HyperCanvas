@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="schema_canvas">Spotify Canvas 锁屏背景</string>
+    <string name="schema_canvas_summary">将 Spotify Canvas 用作锁屏背景。视频就绪后，大封面会收回播放器，打开大封面或歌词页面时，视频背景会变得模糊并降低亮度。</string>
+    <string name="schema_renderer">视频渲染器</string>
+    <string name="schema_renderer_summary">切换后立即生效。OpenGL ES 为实验功能，初始化失败时会自动回退到 TextureView。</string>
+    <string name="schema_renderer_texture">TextureView（默认）</string>
+    <string name="schema_renderer_gles">OpenGL ES（实验性）</string>
+    <string name="schema_show_in_pill">在药丸模式中显示 Canvas</string>
+    <string name="schema_show_in_pill_summary">播放器收起成胶囊后继续显示 Canvas。关闭后视频会隐藏并暂停。</string>
+    <string name="schema_clock_glass">时钟玻璃透出 Canvas</string>
+    <string name="schema_clock_glass_summary">播放 Canvas 时，锁屏时钟的玻璃效果模糊的是视频，而不是壁纸。仅在 TextureView 渲染器下生效。</string>
+    <string name="schema_dim">Canvas 背景变暗程度</string>
+    <string name="schema_cover_blur">大封面或歌词背后的 Canvas 模糊程度</string>
+    <string name="schema_cover_dim">大封面或歌词背后的 Canvas 变暗程度</string>
+    <string name="schema_cache">已缓存的 Canvas 视频：%1$d</string>
+    <string name="schema_note">实验性功能。Spotify 加载 Canvas 时才会收集数据，可能需要先打开正在播放页面。没有可用 Canvas 的歌曲仍使用原有封面背景，最多缓存当前歌曲及前后歌曲的三个视频，仅使用 Spotify 已提供的 Canvas。关闭 HyperCanvas 后清空缓存，屏幕关闭后停止播放视频。</string>
+    <string name="schema_group_display">显示</string>
+    <string name="schema_group_effects">效果</string>
+</resources>

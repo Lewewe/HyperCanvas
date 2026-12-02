@@ -1,1 +1,19 @@
-<resources><string name="module_description">Spotify Canvas backgrounds for HyperMusicCover-Enhanced. Configure in the main app’s Extensions tab. Scope: Spotify and SystemUI.</string></resources>
+<resources><string name="module_description">Spotify Canvas backgrounds for HyperMusicCover-Enhanced. Configure in the main app’s Extensions tab. Scope: Spotify and SystemUI.</string>
+    <string name="schema_canvas">Spotify Canvas backgrounds</string>
+    <string name="schema_canvas_summary">Use Spotify Canvas on the lock screen. When a video is ready, big cover art folds into the media player; the big cover and lyrics pages blur and dim the video.</string>
+    <string name="schema_renderer">Video renderer</string>
+    <string name="schema_renderer_summary">Switches immediately. OpenGL ES is experimental and falls back to TextureView if initialization fails.</string>
+    <string name="schema_renderer_texture">TextureView (default)</string>
+    <string name="schema_renderer_gles">OpenGL ES (experimental)</string>
+    <string name="schema_show_in_pill">Show Canvas in capsule mode</string>
+    <string name="schema_show_in_pill_summary">Keep the Canvas showing when the player folds into the capsule. Turn this off and the video is hidden and paused.</string>
+    <string name="schema_clock_glass">Clock glass shows the Canvas</string>
+    <string name="schema_clock_glass_summary">While a Canvas plays, the glass on the lock screen clock blurs the video instead of the wallpaper. Only works with the TextureView renderer.</string>
+    <string name="schema_dim">Canvas dimming</string>
+    <string name="schema_cover_blur">Canvas blur behind cover or lyrics</string>
+    <string name="schema_cover_dim">Canvas dimming behind cover or lyrics</string>
+    <string name="schema_cache">Cached Canvas videos: %1$d</string>
+    <string name="schema_note">Experimental. Canvas is picked up when Spotify loads it, so you may need to open its Now Playing page first. Tracks without a Canvas keep the normal cover background. When Spotify provides them, up to three videos around the current track are kept. Turning HyperCanvas off clears its cache. The video stops when the screen goes off.</string>
+    <string name="schema_group_display">Display</string>
+    <string name="schema_group_effects">Effects</string>
+</resources>
