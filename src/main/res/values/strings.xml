@@ -1,6 +1,6 @@
 <resources><string name="module_description">Spotify Canvas backgrounds for HyperMusicCover-Enhanced. Configure in the main app’s Extensions tab. Scope: Spotify and SystemUI.</string>
     <string name="schema_canvas">Spotify Canvas backgrounds</string>
-    <string name="schema_canvas_summary">Use Spotify Canvas on the lock screen. When a video is ready, big cover art folds into the media player; the big cover and lyrics pages blur and dim the video.</string>
+    <string name="schema_canvas_summary">Bring Spotify Canvas to your lock screen. When a video is ready, the big cover art folds into the media player so the video takes centre stage; the big cover and lyrics pages blur and dim it.</string>
     <string name="schema_renderer">Video renderer</string>
     <string name="schema_renderer_summary">Switches immediately. OpenGL ES is experimental and falls back to TextureView if initialization fails.</string>
     <string name="schema_renderer_texture">TextureView (default)</string>
