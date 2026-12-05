@@ -45,6 +45,11 @@ public final class CanvasProvider extends ContentProvider {
     }
     private boolean host() {
         Context context = getContext();
+        // HyperOS may hide the host package even during a valid, signature-permission IPC.
+        if (Binder.getCallingUid() >= android.os.Process.FIRST_APPLICATION_UID
+            && context.checkCallingPermission(MANAGE_EXTENSION) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            return true;
+        }
         for (String host : HOSTS) {
             if (caller(host) && context.getPackageManager().checkSignatures(host, context.getPackageName())
                 == android.content.pm.PackageManager.SIGNATURE_MATCH) return true;
