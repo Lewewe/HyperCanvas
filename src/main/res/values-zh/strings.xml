@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="module_description">为 HyperMusicCover-Enhanced 提供 Spotify Canvas 背景。请在主应用的扩展选项卡中设置。作用域：Spotify 和系统界面。</string>
     <string name="schema_canvas">Spotify Canvas 锁屏背景</string>
     <string name="schema_canvas_summary">把 Spotify Canvas 带到锁屏。视频就绪后，大封面会收回播放器，让视频成为主角；打开大封面或歌词页面时，视频会变得模糊并降低亮度。</string>
     <string name="schema_renderer">视频渲染器</string>

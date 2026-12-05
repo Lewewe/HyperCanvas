@@ -5,6 +5,7 @@
     <queries>
         <package android:name="com.android.systemui" />
         <package android:name="com.yzc26623.HyperMusicCoverEnhanced" />
+        <package android:name="top.yzc26623.HMCEnhanced" />
         <package android:name="com.spotify.music" />
     </queries>
     <application android:name=".CanvasApplication" android:label="HyperCanvas" android:icon="@mipmap/ic_launcher" android:description="@string/module_description"
