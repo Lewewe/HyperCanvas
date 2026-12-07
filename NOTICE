@@ -1,0 +1,14 @@
+HyperCanvas
+Copyright (C) 2026 Lewewe (https://github.com/Lewewe/HyperCanvas)
+and the contributors named in each file's header.
+
+Licensed under the GNU Affero General Public License, version 3. See LICENSE.
+
+HyperCanvas is an extension of HyperMusicCover-Enhanced
+(https://github.com/Lewewe/HyperMusicCover-Enhanced), itself a fork of
+HyperMusicCover by zyl6932 (https://github.com/zyl6932/HyperMusicCover), both
+AGPL-3.0. The OpenGL ES renderer started from puhboo's HyperCanvas work
+(https://github.com/puhboo/HyperCanvas).
+
+Every source file names its authors in its header. Keep those lines, and this
+notice, in any copy or derived work.

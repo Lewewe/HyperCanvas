@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright (C) 2026 Lewewe (HyperCanvas, https://github.com/Lewewe/HyperCanvas)
+// Modifications Copyright (C) 2026 puhboo
 package com.os4.canvas;
 
 import android.app.*;
