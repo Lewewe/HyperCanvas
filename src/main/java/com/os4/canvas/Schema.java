@@ -36,16 +36,18 @@ final class Schema {
         Bundle note = item(c, "text", null, 0, 0);
         note.putString("text", c.getString(R.string.schema_note));
         ArrayList<Bundle> groups = new ArrayList<>();
-        groups.add(group(c, 0, enabled));
-        groups.add(group(c, R.string.schema_group_display, renderer,
+        String display = c.getString(R.string.schema_group_display), effects = c.getString(R.string.schema_group_effects);
+        groups.add(group(null, enabled));
+        groups.add(group(display, renderer));
+        groups.add(group(display,
             item(c, "switch", "showInPill", R.string.schema_show_in_pill, R.string.schema_show_in_pill_summary, "enabled"),
             glass));
-        groups.add(group(c, R.string.schema_group_effects,
-            slider(c, "dim", R.string.schema_dim, 80, 35, "%"),
+        groups.add(group(effects, slider(c, "dim", R.string.schema_dim, 80, 35, "%")));
+        groups.add(group(effects,
             slider(c, "blur", R.string.schema_cover_blur, 40, 18, ""),
-            slider(c, "coverDim", R.string.schema_cover_dim, 80, 45, "%"),
-            cache));
-        groups.add(group(c, 0, note));
+            slider(c, "coverDim", R.string.schema_cover_dim, 80, 45, "%")));
+        groups.add(group(effects, cache));
+        groups.add(group(null, note));
         Bundle out = new Bundle();
         out.putParcelableArrayList("groups", groups);
         return out;
@@ -70,9 +72,10 @@ final class Schema {
         return b;
     }
 
-    private static Bundle group(Context c, int title, Bundle... items) {
+    /** [tab] puts the card under that tab in HMC-E's tab row; older HMC-E ignores it and stacks the cards. */
+    private static Bundle group(String tab, Bundle... items) {
         Bundle b = new Bundle();
-        if (title != 0) b.putString("title", c.getString(title));
+        if (tab != null) b.putString("tab", tab);
         b.putParcelableArrayList("items", new ArrayList<>(Arrays.asList(items)));
         return b;
     }
