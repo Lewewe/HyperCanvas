@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="module_description">Nền video Spotify Canvas cho HyperMusicCover-Enhanced. Tùy chỉnh trong thẻ Tiện ích mở rộng của ứng dụng chính. Phạm vi: Spotify và SystemUI.</string>
+    <string name="schema_canvas">Nền Spotify Canvas trên màn hình khóa</string>
+    <string name="schema_canvas_summary">Dùng video Spotify Canvas làm nền màn hình khóa. Khi video sẵn sàng, ảnh bìa lớn sẽ thu về trình phát để hiện rõ video. Khi mở ảnh bìa lớn hoặc lời bài hát, video nền sẽ được làm mờ và tối đi.</string>
+    <string name="schema_renderer">Trình kết xuất video</string>
+    <string name="schema_renderer_summary">Thay đổi có hiệu lực ngay. OpenGL ES đang trong giai đoạn thử nghiệm; nếu không khởi tạo được, trình kết xuất sẽ tự chuyển về TextureView.</string>
+    <string name="schema_renderer_texture">TextureView (mặc định)</string>
+    <string name="schema_renderer_gles">OpenGL ES (thử nghiệm)</string>
+    <string name="schema_show_in_pill">Hiện Canvas khi thu gọn trình phát</string>
+    <string name="schema_show_in_pill_summary">Tiếp tục hiện Canvas khi trình phát thu về thanh thu gọn. Nếu tắt, video sẽ được ẩn đi và tạm dừng.</string>
+    <string name="schema_clock_glass">Hiệu ứng kính của đồng hồ lấy nền Canvas</string>
+    <string name="schema_clock_glass_summary">Khi Canvas đang phát, hiệu ứng kính của đồng hồ trên màn hình khóa sẽ làm mờ video thay vì hình nền. Chỉ hỗ trợ trình kết xuất TextureView.</string>
+    <string name="schema_dim">Mức làm tối nền Canvas</string>
+    <string name="schema_cover_blur">Độ mờ Canvas phía sau ảnh bìa hoặc lời bài hát</string>
+    <string name="schema_cover_dim">Mức làm tối Canvas phía sau ảnh bìa hoặc lời bài hát</string>
+    <string name="schema_cache">Số video Canvas đã lưu trong bộ nhớ đệm: %1$d</string>
+    <string name="schema_note">Đây là tính năng thử nghiệm. HyperCanvas chỉ nhận được video khi Spotify tải Canvas, nên có thể cần mở màn hình Đang phát của Spotify trước. Bài hát không có Canvas vẫn dùng nền ảnh bìa thông thường. Chỉ lưu video do Spotify cung cấp, tối đa ba video quanh bài đang phát. Khi tắt HyperCanvas, bộ nhớ đệm sẽ được xóa. Video ngừng phát khi tắt màn hình.</string>
+    <string name="schema_group_display">Hiển thị</string>
+    <string name="schema_group_effects">Hiệu ứng</string>
+</resources>
