@@ -24,6 +24,8 @@
 | --- | --- |
 | 🎬 **Canvas background** | The looping video Spotify made for the current track plays behind the lock screen player, just like in the Spotify app. When a video is ready, the big cover art folds into the media player |
 | 🌫️ **Blur & dim** | Open the big cover art or the lyrics and the video blurs and darkens smoothly, so they stay easy to read |
+| 🕐 **Glass clock** | The lock screen clock's glass blurs the moving video instead of the wallpaper (TextureView only) |
+| 💊 **Collapsed player** | Choose to keep Canvas playing when the media player shrinks to the capsule |
 | ⏸️ **Smart pause** | Stops when the music stops or the password screen comes up, and holds a still frame on the AOD to save battery |
 | 💾 **Small cache** | Keeps no more than three videos on the phone, so it never eats your storage |
 | ⚙️ **Two renderers** | TextureView by default. OpenGL ES with GPU blur is there to try, but still experimental |
