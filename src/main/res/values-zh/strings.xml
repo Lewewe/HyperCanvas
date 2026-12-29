@@ -12,7 +12,7 @@
     <string name="schema_clock_glass">时钟玻璃透出 Canvas</string>
     <string name="schema_clock_glass_summary">播放 Canvas 时，锁屏时钟的玻璃效果模糊的是视频，而不是壁纸。仅在 TextureView 渲染器下生效。</string>
     <string name="schema_style">视频样式</string>
-    <string name="schema_style_summary">“全屏”让视频像现在一样在播放器背后播放；“大封面”让视频直接在专辑封面里播放。</string>
+    <string name="schema_style_summary">“全屏”让视频像现在一样在播放器背后播放；“大封面”让视频直接在专辑封面里播放。HMC-E 使用全屏封面时，视频固定以封面方式显示。</string>
     <string name="schema_style_full">全屏</string>
     <string name="schema_style_cover">大封面</string>
     <string name="schema_dim">Canvas 背景变暗程度</string>

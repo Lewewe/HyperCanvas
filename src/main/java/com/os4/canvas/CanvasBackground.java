@@ -193,10 +193,11 @@ final class CanvasBackground {
                     MediaMetadata metadata = selected == null ? null : selected.getMetadata();
                     boolean apple = selected != null && APPLE_MUSIC.equals(selected.getPackageName());
                     // Full screen wants Apple's tall video; in the square card, the square one.
-                    boolean tall = !appleAsCover || hostFullCover;
+                    // As the full screen cover it is sharp on top of everything, so it is fetched larger.
+                    boolean sharp = hostFullCover, tall = sharp || !appleAsCover;
                     String identity = !apple ? identity(metadata) : metadata == null ? "" : CanvasPolicy.appleKey(
                             metadata.getString(MediaMetadata.METADATA_KEY_TITLE), metadata.getString(MediaMetadata.METADATA_KEY_ARTIST),
-                            metadata.getString(MediaMetadata.METADATA_KEY_ALBUM), tall);
+                            metadata.getString(MediaMetadata.METADATA_KEY_ALBUM), tall, sharp);
                     // A seek can briefly omit metadata without changing the playing track.
                     final String track = identity.isEmpty() && selected != null && firstFrame
                             ? currentTrack : identity;
@@ -229,6 +230,7 @@ final class CanvasBackground {
                         Bundle song = new Bundle();
                         if (videos != null) song.putString("videos", videos);
                         song.putBoolean("tall", tall);
+                        song.putBoolean("sharp", sharp);
                         await(track, song);
                     }
                     Bundle result = context.getContentResolver().call(CanvasProvider.URI, "query", track, null);
@@ -529,7 +531,10 @@ final class CanvasBackground {
         if (frozenDim != null) frozenDim.setAlpha(shownDim);
     }
     /** The setting for the current track's player: show the video as HMC-E's big cover art, not behind it. */
-    private static boolean asCover() { return CanvasPolicy.isApple(currentTrack) ? appleAsCover : spotifyAsCover; }
+    private static boolean asCover() {
+        // HMC-E's full screen cover takes the same place as a backdrop: the video is the cover then.
+        return hostFullCover || (CanvasPolicy.isApple(currentTrack) ? appleAsCover : spotifyAsCover);
+    }
     private static final java.util.concurrent.atomic.AtomicBoolean awaiting = new java.util.concurrent.atomic.AtomicBoolean();
     private static final java.util.concurrent.ExecutorService waiter = java.util.concurrent.Executors.newSingleThreadExecutor();
     /** Answers when the downloads are done, so it is waited for off the tick thread. */

@@ -44,7 +44,6 @@ final class MotionArt {
 
     private static final String UA = "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 "
             + "(KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36";
-    private static final int MAX_SIDE = 1080;
     private static final long MAX_BYTES = 40L * 1024 * 1024;
 
     /** Thrown for a request that did not arrive - worth trying again later, unlike a miss. */
@@ -140,10 +139,10 @@ final class MotionArt {
      * The motion artwork into `out` as a plain MP4. False for a variant this cannot use; a
      * Transient for a network that failed on the way.
      */
-    static boolean download(String master, File out) throws Transient {
+    static boolean download(String master, File out, int maxSide) throws Transient {
         String m3u = fetch(master);
         if (m3u == null) throw new Transient("master: " + lastFailure);
-        String variant = pickVariant(master, m3u);
+        String variant = pickVariant(master, m3u, maxSide);
         if (variant == null) {
             return false;
         }
@@ -186,10 +185,10 @@ final class MotionArt {
     }
 
     /**
-     * The H.264 SDR stream at the largest size up to MAX_SIDE, the leanest of those at that
+     * The H.264 SDR stream at the largest size up to maxSide, the leanest of those at that
      * size. Apple lists several bitrates per size; the card is not 1080 wide anyway.
      */
-    private static String pickVariant(String base, String m3u) {
+    private static String pickVariant(String base, String m3u, int maxSide) {
         String best = null;
         int bestSide = 0;
         long bestBw = Long.MAX_VALUE;
@@ -209,7 +208,7 @@ final class MotionArt {
             if (wh.length != 2) continue;
             int w = (int) parseLong(wh[0]), h = (int) parseLong(wh[1]);
             int side = Math.max(w, h);
-            if (side > MAX_SIDE || w <= 0 || h <= 0) continue;
+            if (side > maxSide || w <= 0 || h <= 0) continue;
             if (side > bestSide || (side == bestSide && bw < bestBw)) {
                 best = resolve(base, lines[i + 1].trim());
                 bestSide = side;

@@ -43,16 +43,18 @@ public class CanvasPolicyTest {
                 CanvasPolicy.window(C, B, D, java.util.Arrays.asList(A, B, C))));
     }
     @Test public void anAppleMusicAlbumIsOneTrackTheCacheAccepts() {
-        String key = CanvasPolicy.appleKey("One", "A & B", "Album", false);
+        String key = CanvasPolicy.appleKey("One", "A & B", "Album", false, false);
         assertEquals(key, CanvasPolicy.track(key));
-        assertEquals(key, CanvasPolicy.appleKey("Two", "A", "album", false));
-        assertNotEquals(key, CanvasPolicy.appleKey("One", "C", "Album", false));
-        assertNotEquals(CanvasPolicy.appleKey("One", "A", "", false), CanvasPolicy.appleKey("Two", "A", null, false));
-        assertNotEquals(key, CanvasPolicy.appleKey("One", "A & B", "Album", true));
+        assertEquals(key, CanvasPolicy.appleKey("Two", "A", "album", false, false));
+        assertNotEquals(key, CanvasPolicy.appleKey("One", "C", "Album", false, false));
+        assertNotEquals(CanvasPolicy.appleKey("One", "A", "", false, false), CanvasPolicy.appleKey("Two", "A", null, false, false));
+        assertNotEquals(key, CanvasPolicy.appleKey("One", "A & B", "Album", true, false));
+        assertNotEquals(CanvasPolicy.appleKey("One", "A & B", "Album", true, false),
+                CanvasPolicy.appleKey("One", "A & B", "Album", true, true));
         org.junit.Assert.assertTrue(MotionArt.fromApple("https://mvod.itunes.apple.com/a.m3u8"));
         org.junit.Assert.assertFalse(MotionArt.fromApple("http://mvod.itunes.apple.com/a.m3u8"));
         org.junit.Assert.assertFalse(MotionArt.fromApple("https://apple.com.example.org/a.m3u8"));
-        assertEquals("", CanvasPolicy.appleKey(null, "A", "Album", false));
+        assertEquals("", CanvasPolicy.appleKey(null, "A", "Album", false, false));
     }
 
     @Test public void identitiesMatchAcrossSpotifyFormats() {

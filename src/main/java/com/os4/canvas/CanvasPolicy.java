@@ -30,11 +30,11 @@ final class CanvasPolicy {
      * Apple Music has no id to match on, so an album (or a lone song) is filed under a made-up
      * track of Spotify's shape, and the window, cache and video paths serve it unchanged.
      */
-    static String appleKey(String title, String artist, String album, boolean tall) {
+    static String appleKey(String title, String artist, String album, boolean tall, boolean sharp) {
         if (title == null || title.trim().isEmpty()) return "";
         String al = MotionArt.norm(album);
         String name = MotionArt.norm(MotionArt.firstArtist(artist)) + "|" + (al.isEmpty() ? "s:" + MotionArt.norm(title) : al)
-                + (tall ? "|tall" : "");
+                + (sharp ? "|sharp" : tall ? "|tall" : "");
         try {
             byte[] hash = java.security.MessageDigest.getInstance("SHA-1").digest(name.getBytes("UTF-8"));
             StringBuilder id = new StringBuilder("spotify:track:AM");

@@ -10,7 +10,7 @@
     <string name="schema_clock_glass">Clock glass shows the Canvas</string>
     <string name="schema_clock_glass_summary">While a Canvas plays, the glass on the lock screen clock blurs the video instead of the wallpaper. Only works with the TextureView renderer.</string>
     <string name="schema_style">Video style</string>
-    <string name="schema_style_summary">Full screen plays the video behind the player, just like now. Big cover art plays it inside the cover itself.</string>
+    <string name="schema_style_summary">Full screen plays the video behind the player, just like now. Big cover art plays it inside the cover itself. While HMC-E shows the full screen cover, big cover art is always used.</string>
     <string name="schema_style_full">Full screen</string>
     <string name="schema_style_cover">Big cover art</string>
     <string name="schema_dim">Canvas dimming</string>

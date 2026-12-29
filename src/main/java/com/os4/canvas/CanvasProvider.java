@@ -156,7 +156,7 @@ public final class CanvasProvider extends ContentProvider {
             String track = CanvasPolicy.track(arg);
             String videos = data == null ? "" : data.getString("videos", "");
             if (enabled() && !track.isEmpty() && !videos.isEmpty())
-                CanvasCache.fetchApple(getContext(), track, videos, data.getBoolean("tall"));
+                CanvasCache.fetchApple(getContext(), track, videos, data.getBoolean("tall"), data.getBoolean("sharp"));
             return out;
         } else if ("heartbeat".equals(method)) {
             if (!spotify && !system) throw new SecurityException("Only hooked processes can report status");
