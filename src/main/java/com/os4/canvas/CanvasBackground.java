@@ -31,9 +31,10 @@ final class CanvasBackground {
         }
     }
     private static WeakReference<View> clock = new WeakReference<>(null);
-    private static FrameLayout layer;
+    private static BandLayer layer;
     private static View keyguardAbove;
     private static TextureView texture;
+    private static int[] band;
     private static CanvasGlVideoView glVideo;
     private static int renderer;
     private static boolean glesFailed, surfaceOwned, thawPending;
@@ -91,7 +92,7 @@ final class CanvasBackground {
             boolean drawn = glVideo == null || frozenInAod && frozenImage != null;
             boolean framed = firstFrame || thawPending && frozenImage != null;
             // Fading in or out too: the glass blends the wallpaper and the video at its alpha.
-            boolean shown = layer != null && framed && drawn
+            boolean shown = layer != null && band == null && framed && drawn
                     && presentationVisible && surface.getVisibility() == View.VISIBLE;
             ClockGlass.set(shown, shown && clockGlass, layer != null ? layer.getRootView() : null);
         });
@@ -192,9 +193,9 @@ final class CanvasBackground {
                     }
                     MediaMetadata metadata = selected == null ? null : selected.getMetadata();
                     boolean apple = selected != null && APPLE_MUSIC.equals(selected.getPackageName());
-                    // Full screen wants Apple's tall video; in the square card, the square one.
-                    // As the full screen cover it is sharp on top of everything, so it is fetched larger.
-                    boolean sharp = hostFullCover, tall = sharp || !appleAsCover;
+                    // Full screen wants Apple's tall video; a cover, card or full screen, the square one.
+                    // The full screen cover shows it sharp at screen width, so it is fetched larger.
+                    boolean sharp = hostFullCover, tall = !sharp && !appleAsCover;
                     String identity = !apple ? identity(metadata) : metadata == null ? "" : CanvasPolicy.appleKey(
                             metadata.getString(MediaMetadata.METADATA_KEY_TITLE), metadata.getString(MediaMetadata.METADATA_KEY_ARTIST),
                             metadata.getString(MediaMetadata.METADATA_KEY_ALBUM), tall, sharp);
@@ -303,13 +304,14 @@ final class CanvasBackground {
                 break;
             }
         }
-        layer = new FrameLayout(parent.getContext()); layer.setTag("HMCSpotifyCanvas");
+        layer = new BandLayer(parent.getContext()); layer.setTag("HMCSpotifyCanvas");
         layer.setClickable(false); layer.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         layer.setAlpha(0f);
         // Hidden until the host says to show it: a visible video surface cuts a hole through
         // SystemUI's window even at alpha 0, and the wake showed black behind the depth subject.
         layer.setVisibility(presentationVisible ? View.VISIBLE : View.INVISIBLE);
-        if (renderer == 1 && !glesFailed) {
+        // Its own surface cannot be feathered into the band.
+        if (renderer == 1 && !glesFailed && !hostFullCover) {
             glVideo = new CanvasGlVideoView(parent.getContext(), new CanvasGlVideoView.Callback() {
                 @Override public void ready(CanvasGlVideoView view) {
                     if (glVideo == view) playIfReady();
@@ -359,6 +361,7 @@ final class CanvasBackground {
         layer.addView(dim, new FrameLayout.LayoutParams(-1, -1));
         parent.addView(layer, keyguardAbove == null ? parent.getChildCount() : parent.indexOfChild(keyguardAbove),
                 new ViewGroup.LayoutParams(-1, -1));
+        layer.place(band);
         orderLayer();
         final CanvasGlVideoView pending = glVideo;
         if (pending != null) main.postDelayed(new Runnable() {
@@ -498,7 +501,8 @@ final class CanvasBackground {
     }
     private static void effects() {
         if (videoView() == null || dim == null) return;
-        float nextDim = ((large || bouncerVisible || frozenInAod) ? Math.max(normalDim, coverDim) : normalDim) / 100f;
+        // In the band it is the cover: not dimmed, like any other.
+        float nextDim = band != null ? 0f : ((large || bouncerVisible || frozenInAod) ? Math.max(normalDim, coverDim) : normalDim) / 100f;
         float nextBlur = (large || bouncerVisible || frozenInAod) ? Math.max(bouncerVisible || frozenInAod ? 18 : 0, blur) * context.getResources().getDisplayMetrics().density : 0f;
         if (Float.isNaN(targetDim)) {
             shownDim = normalDim / 100f; shownBlur = 0f;
@@ -572,11 +576,19 @@ final class CanvasBackground {
                     return;
                 }
                 large = result != null && result.getBoolean("canvasLarge");
-                if (result != null) hostFullCover = result.getBoolean("canvasFullCover");
+                if (result != null) {
+                    hostFullCover = result.getBoolean("canvasFullCover");
+                    // Kept while hidden, so it does not jump to the whole screen under lyrics.
+                    int[] placed = result.getIntArray("canvasBand");
+                    if (!hostFullCover) band = null;
+                    else if (placed != null) band = placed;
+                    if (band != null && glVideo != null) { clear(); return; }
+                    if (layer != null) layer.place(band);
+                }
                 bouncerVisible = result != null && result.getBoolean("canvasBouncer");
                 presentationVisible = result == null || result.getBoolean("canvasVisible", true);
                 if (layer != null) layer.setVisibility(presentationVisible && !onHome
-                        && (!frozenInAod || frozenLayer == null) ? View.VISIBLE : View.INVISIBLE);
+                        && (!frozenInAod || frozenLayer == null && band == null) ? View.VISIBLE : View.INVISIBLE);
                 if (frozenLayer != null) frozenLayer.setVisibility(presentationVisible && !onHome ? View.VISIBLE : View.INVISIBLE);
                 // Faded in only once the host says to show it: fading in on the first frame and
                 // hiding at this answer flashed the video on every wake with the player in the pill.
@@ -681,6 +693,8 @@ final class CanvasBackground {
             try { if (player != null && player.isPlaying()) player.pause(); }
             catch (IllegalStateException ignored) { }
         });
+        // The band has no AOD picture of its own: HMC-E's still cover is underneath.
+        if (band != null) { layer.setVisibility(View.INVISIBLE); return; }
         if (effectAnimator != null) { effectAnimator.cancel(); effectAnimator = null; }
         targetBlur = shownBlur = Math.max(18, blur) * context.getResources().getDisplayMetrics().density;
         targetDim = shownDim = Math.max(normalDim, coverDim) / 100f;
