@@ -67,6 +67,7 @@ final class Schema {
         Bundle b = item(c, "choice", key, R.string.schema_style, R.string.schema_style_summary, "enabled");
         b.putStringArrayList("choices", new ArrayList<>(Arrays.asList(
             c.getString(R.string.schema_style_full), c.getString(R.string.schema_style_cover))));
+        b.putInt("fullCover", 1);
         return b;
     }
 
