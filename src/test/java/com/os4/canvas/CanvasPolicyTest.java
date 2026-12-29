@@ -42,6 +42,15 @@ public class CanvasPolicyTest {
         assertEquals(java.util.Arrays.asList(C, B, D), new java.util.ArrayList<>(
                 CanvasPolicy.window(C, B, D, java.util.Arrays.asList(A, B, C))));
     }
+    @Test public void anAppleMusicAlbumIsOneTrackTheCacheAccepts() {
+        String key = CanvasPolicy.appleKey("One", "A & B", "Album");
+        assertEquals(key, CanvasPolicy.track(key));
+        assertEquals(key, CanvasPolicy.appleKey("Two", "A", "album"));
+        assertNotEquals(key, CanvasPolicy.appleKey("One", "C", "Album"));
+        assertNotEquals(CanvasPolicy.appleKey("One", "A", ""), CanvasPolicy.appleKey("Two", "A", null));
+        assertEquals("", CanvasPolicy.appleKey(null, "A", "Album"));
+    }
+
     @Test public void identitiesMatchAcrossSpotifyFormats() {
         String id = "0123456789abcdefghijkl";
         assertEquals("spotify:track:" + id, CanvasPolicy.track(id));

@@ -142,6 +142,12 @@ public final class CanvasProvider extends ContentProvider {
                     getContext().getContentResolver().notifyChange(URI, null);
                 } catch (Exception ignored) { }
             }
+        } else if ("apple".equals(method)) {
+            if (!system) throw new SecurityException("Only System UI can ask for Apple Music artwork");
+            String track = CanvasPolicy.track(arg);
+            if (enabled() && data != null && !track.isEmpty())
+                CanvasCache.fetchApple(getContext(), track, data.getString("title", ""), data.getString("artist", ""),
+                        data.getString("album", ""), data.getLong("duration"));
         } else if ("heartbeat".equals(method)) {
             if (!spotify && !system) throw new SecurityException("Only hooked processes can report status");
             SharedPreferences.Editor editor = prefs.edit()

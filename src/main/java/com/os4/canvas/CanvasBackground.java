@@ -97,6 +97,7 @@ final class CanvasBackground {
         });
     }
     static void track(View value) { main.post(() -> clock = new WeakReference<>(value)); }
+    private static final String APPLE_MUSIC = "com.apple.android.music";
     static void start(Context value) {
         if (context != null) return;
         context = value;
@@ -163,9 +164,13 @@ final class CanvasBackground {
                     MediaController selected = null;
                     for (MediaController item : sessions.getActiveSessions(null)) {
                         PlaybackState state = item.getPlaybackState();
-                        if ("com.spotify.music".equals(item.getPackageName()) && state != null
+                        if (("com.spotify.music".equals(item.getPackageName()) || APPLE_MUSIC.equals(item.getPackageName())) && state != null
                                 && CanvasPolicy.acceptPlaybackState(state.getState(), firstFrame && watched != null
-                                    && watched.getSessionToken().equals(item.getSessionToken()))) { selected = item; break; }
+                                    && watched.getSessionToken().equals(item.getSessionToken()))) {
+                            // Spotify paused in the background must not shadow Apple Music playing.
+                            if (selected == null || state.getState() == PlaybackState.STATE_PLAYING) selected = item;
+                            if (state.getState() == PlaybackState.STATE_PLAYING) break;
+                        }
                     }
                     wantedPlaying = selected != null && selected.getPlaybackState() != null
                             && selected.getPlaybackState().getState() == PlaybackState.STATE_PLAYING;
@@ -175,7 +180,10 @@ final class CanvasBackground {
                         else if ((!wantedPlaying || !presentationVisible || bouncerVisible || frozenInAod) && player.isPlaying()) player.pause();
                     }
                     MediaMetadata metadata = selected == null ? null : selected.getMetadata();
-                    String identity = identity(metadata);
+                    boolean apple = selected != null && APPLE_MUSIC.equals(selected.getPackageName());
+                    String identity = !apple ? identity(metadata) : metadata == null ? "" : CanvasPolicy.appleKey(
+                            metadata.getString(MediaMetadata.METADATA_KEY_TITLE), metadata.getString(MediaMetadata.METADATA_KEY_ARTIST),
+                            metadata.getString(MediaMetadata.METADATA_KEY_ALBUM));
                     // A seek can briefly omit metadata without changing the playing track.
                     final String track = identity.isEmpty() && selected != null && firstFrame
                             ? currentTrack : identity;
@@ -199,6 +207,14 @@ final class CanvasBackground {
                             }
                         }
                         context.getContentResolver().call(CanvasProvider.URI, "window", track, neighbors);
+                        if (apple && metadata != null) {
+                            Bundle song = new Bundle();
+                            song.putString("title", metadata.getString(MediaMetadata.METADATA_KEY_TITLE));
+                            song.putString("artist", metadata.getString(MediaMetadata.METADATA_KEY_ARTIST));
+                            song.putString("album", metadata.getString(MediaMetadata.METADATA_KEY_ALBUM));
+                            song.putLong("duration", metadata.getLong(MediaMetadata.METADATA_KEY_DURATION));
+                            context.getContentResolver().call(CanvasProvider.URI, "apple", track, song);
+                        }
                     }
                     Bundle result = context.getContentResolver().call(CanvasProvider.URI, "query", track, null);
                     String url = result == null ? "" : result.getString("url", "");

@@ -44,6 +44,53 @@ final class CanvasCache {
         long token = generation;
         worker.execute(() -> download(context, track, url, target, token));
     }
+    /** When to ask the store about an album again: a week after a miss, soon after a failed request. */
+    private static final Map<String, Long> notBefore = new ConcurrentHashMap<>();
+    static synchronized void fetchApple(Context context, String track, String title, String artist, String album, long duration) {
+        File target = file(context, track);
+        Long wait = notBefore.get(track);
+        if (target == null || !allowed(track) || target.isFile() || wait != null && System.currentTimeMillis() < wait
+                || !pending.add(track)) return;
+        long token = generation;
+        worker.execute(() -> {
+            long started = android.os.SystemClock.elapsedRealtime();
+            File found = new File(target.getParentFile(), target.getName() + "." + token + ".apple");
+            try {
+                if (token != generation || !allowed(track)) return;
+                target.getParentFile().mkdirs();
+                MotionArt.Found art = MotionArt.find(title, artist, album, duration);
+                if (art == null || !MotionArt.download(art.master, found)) {
+                    notBefore.put(track, System.currentTimeMillis() + 7L * 24 * 3600 * 1000);
+                    diagnostic(context, track + " no motion artwork");
+                    return;
+                }
+                if (commit(found, target, track, token)) {
+                    context.getContentResolver().notifyChange(CanvasProvider.URI, null);
+                    diagnostic(context, track + " motion artwork " + (android.os.SystemClock.elapsedRealtime() - started) + "ms " + target.length() + " bytes");
+                }
+            } catch (MotionArt.Transient | IOException | RuntimeException error) {
+                notBefore.put(track, System.currentTimeMillis() + 60_000L);
+                diagnostic(context, track + " motion artwork failed: " + error);
+            } finally {
+                found.delete();
+                synchronized (CanvasCache.class) { if (token == generation) pending.remove(track); }
+            }
+        });
+    }
+    /** Moves a finished download into the cache, then drops the oldest beyond three videos or the size bound. */
+    private static synchronized boolean commit(File temporary, File target, String track, long token) throws IOException {
+        if (token != generation || !allowed(track)) return false;
+        if (!temporary.renameTo(target)) throw new IOException("Canvas cache could not be committed");
+        File[] files = target.getParentFile().listFiles((dir, name) -> name.endsWith(".mp4"));
+        if (files != null) {
+            Arrays.sort(files, Comparator.comparingLong(File::lastModified));
+            long total = 0; for (File file : files) total += file.length();
+            for (int i = 0; i < files.length && (total > MAX_TOTAL || files.length - i > 3); i++) {
+                if (!files[i].equals(target) && files[i].delete()) total -= files[i].length();
+            }
+        }
+        return true;
+    }
     private static void download(Context context, String track, String url, File target, long token) {
         long started = android.os.SystemClock.elapsedRealtime();
         HttpURLConnection connection = null;
@@ -87,18 +134,7 @@ final class CanvasCache {
                     }
                 }
                 if (size == 0) throw new IOException("Empty Canvas");
-                synchronized (CanvasCache.class) {
-                    if (token != generation || !allowed(track)) return;
-                    if (!temporary.renameTo(target)) throw new IOException("Canvas cache could not be committed");
-                    File[] files = target.getParentFile().listFiles((dir, name) -> name.endsWith(".mp4"));
-                    if (files != null) {
-                        Arrays.sort(files, Comparator.comparingLong(File::lastModified));
-                        long total = 0; for (File file : files) total += file.length();
-                        for (int i = 0; i < files.length && (total > MAX_TOTAL || files.length - i > 3); i++) {
-                            if (!files[i].equals(target) && files[i].delete()) total -= files[i].length();
-                        }
-                    }
-                }
+                if (!commit(temporary, target, track, token)) return;
                 context.getContentResolver().notifyChange(CanvasProvider.URI, null);
                 diagnostic(context, track + " download " + (android.os.SystemClock.elapsedRealtime() - started) + "ms " + size + " bytes");
                 return;

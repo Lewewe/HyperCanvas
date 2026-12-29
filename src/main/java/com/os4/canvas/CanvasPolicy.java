@@ -25,6 +25,23 @@ final class CanvasPolicy {
         }
         return result;
     }
+    /**
+     * Apple Music has no id to match on, so an album (or a lone song) is filed under a made-up
+     * track of Spotify's shape, and the window, cache and video paths serve it unchanged.
+     */
+    static String appleKey(String title, String artist, String album) {
+        if (title == null || title.trim().isEmpty()) return "";
+        String al = MotionArt.norm(album);
+        String name = MotionArt.norm(MotionArt.firstArtist(artist)) + "|" + (al.isEmpty() ? "s:" + MotionArt.norm(title) : al);
+        try {
+            byte[] hash = java.security.MessageDigest.getInstance("SHA-1").digest(name.getBytes("UTF-8"));
+            StringBuilder id = new StringBuilder("spotify:track:AM");
+            for (int i = 0; i < 10; i++) id.append(String.format(java.util.Locale.ROOT, "%02x", hash[i] & 255));
+            return id.toString();
+        } catch (java.security.NoSuchAlgorithmException | java.io.UnsupportedEncodingException e) {
+            throw new IllegalStateException(e);
+        }
+    }
     static String track(String value) {
         if (value == null) return "";
         String id = value;
