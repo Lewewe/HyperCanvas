@@ -19,5 +19,5 @@
     <string name="schema_cover_blur">大封面或歌词背后的 Canvas 模糊程度</string>
     <string name="schema_cover_dim">大封面或歌词背后的 Canvas 变暗程度</string>
     <string name="schema_cache">已缓存的 Canvas 视频：%1$d</string>
-    <string name="schema_note">实验性功能。Spotify 加载 Canvas 时才会收集数据，可能需要先打开正在播放页面。没有可用 Canvas 的歌曲仍使用原有封面背景，最多缓存当前歌曲及前后歌曲的三个视频，仅使用 Spotify 已提供的 Canvas。关闭 HyperCanvas 后清空缓存，屏幕关闭后停止播放视频。Apple Music 动态封面从 Apple 下载，使用移动数据时也一样。</string>
+    <string name="schema_note">实验性功能。Spotify 加载 Canvas 时才会收集数据，可能需要先打开正在播放页面。没有可用 Canvas 的歌曲仍使用原有封面背景，最多缓存最近的 10 个视频（不超过 200 MB），Canvas 仅使用 Spotify 已提供的内容。关闭 HyperCanvas 后清空缓存，屏幕关闭后停止播放视频。Apple Music 动态封面从 Apple 下载，使用移动数据时也一样。</string>
 </resources>

@@ -214,12 +214,10 @@ final class CanvasBackground {
                         }
                         context.getContentResolver().call(CanvasProvider.URI, "window", track, neighbors);
                         String videos = apple && metadata != null ? metadata.getString(APPLE_VIDEOS) : null;
-                        if (videos != null && !videos.isEmpty()) {
-                            Bundle song = new Bundle();
-                            song.putString("videos", videos);
-                            song.putBoolean("tall", tall);
-                            fetchApple(track, song);
-                        }
+                        Bundle song = new Bundle();
+                        if (videos != null) song.putString("videos", videos);
+                        song.putBoolean("tall", tall);
+                        await(track, song);
                     }
                     Bundle result = context.getContentResolver().call(CanvasProvider.URI, "query", track, null);
                     String url = result == null ? "" : result.getString("url", "");
@@ -519,18 +517,19 @@ final class CanvasBackground {
     }
     /** The setting for the current track's player: show the video as HMC-E's big cover art, not behind it. */
     private static boolean asCover() { return CanvasPolicy.isApple(currentTrack) ? appleAsCover : spotifyAsCover; }
-    private static final java.util.concurrent.atomic.AtomicBoolean fetchingApple = new java.util.concurrent.atomic.AtomicBoolean();
-    /** The provider answers when the download is done, so it is waited for off the tick thread. */
-    private static void fetchApple(String track, Bundle song) {
-        if (!fetchingApple.compareAndSet(false, true)) return;
-        new Thread(() -> {
+    private static final java.util.concurrent.atomic.AtomicBoolean awaiting = new java.util.concurrent.atomic.AtomicBoolean();
+    private static final java.util.concurrent.ExecutorService waiter = java.util.concurrent.Executors.newSingleThreadExecutor();
+    /** Answers when the downloads are done, so it is waited for off the tick thread. */
+    private static void await(String track, Bundle song) {
+        if (!awaiting.compareAndSet(false, true)) return;
+        waiter.execute(() -> {
             try {
-                context.getContentResolver().call(CanvasProvider.URI, "apple", track, song);
+                context.getContentResolver().call(CanvasProvider.URI, "await", track, song);
             } catch (RuntimeException ignored) {
             } finally {
-                fetchingApple.set(false);
+                awaiting.set(false);
             }
-        }, "canvas-apple").start();
+        });
     }
     private static void host(boolean ready, boolean temporary) { host(ready, temporary, false); }
     /** visibilityOnly: only asks whether to show, without telling the host anything new. */

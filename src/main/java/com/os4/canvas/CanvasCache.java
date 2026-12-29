@@ -10,20 +10,28 @@ import java.util.concurrent.*;
 
 /** A bounded video cache; disabling the extension invalidates every pending download. */
 final class CanvasCache {
-    private static final long MAX_VIDEO = 16L * 1024 * 1024, MAX_TOTAL = 48L * 1024 * 1024;
-    // At most three cached tracks can download; a slow neighbor cannot block the live track.
+    private static final long MAX_VIDEO = 16L * 1024 * 1024, MAX_TOTAL = 200L * 1024 * 1024;
+    private static final int MAX_FILES = 10;
+    private static final Queue<Future<?>> running = new ConcurrentLinkedQueue<>();
+    // At most three tracks download at once; a slow neighbor cannot block the live track.
     private static final ExecutorService worker = Executors.newFixedThreadPool(3);
     private static final ScheduledExecutorService deadlines = Executors.newSingleThreadScheduledExecutor();
     private static final Set<String> pending = new HashSet<>();
     private static volatile long generation;
     private static volatile Set<String> window = java.util.Collections.emptySet();
-    static synchronized void window(Context context, Set<String> tracks) {
+    /** What may be downloaded now. Videos already here stay until commit() needs the room. */
+    static synchronized void window(Set<String> tracks) {
         window = java.util.Collections.unmodifiableSet(new HashSet<>(tracks));
-        File[] files = new File(context.getCacheDir(), "canvas-videos").listFiles();
-        if (files != null) for (File file : files) {
-            String name = file.getName();
-            if (name.endsWith(".mp4") && !tracks.contains("spotify:track:" + name.substring(0, name.length() - 4))) file.delete();
-        }
+    }
+    private static void submit(Runnable download) {
+        running.removeIf(Future::isDone);
+        running.add(worker.submit(download));
+    }
+    /** Blocks until the downloads under way are over. */
+    static void await() {
+        for (Future<?> download : running) try {
+            download.get(90, TimeUnit.SECONDS);
+        } catch (Exception ignored) { }
     }
     static boolean allowed(String track) { return window.isEmpty() || window.contains(track); }
     static File file(Context context, String track) {
@@ -42,17 +50,17 @@ final class CanvasCache {
         File target = file(context, track);
         if (target == null || !allowed(track) || target.isFile() || !pending.add(track)) return;
         long token = generation;
-        worker.execute(() -> download(context, track, url, target, token));
+        submit(() -> download(context, track, url, target, token));
     }
     /** When to ask the store about an album again: a week after a miss, soon after a failed request. */
     private static final Map<String, Long> notBefore = new ConcurrentHashMap<>();
-    static synchronized java.util.concurrent.Future<?> fetchApple(Context context, String track, String videos, boolean tall) {
+    static synchronized void fetchApple(Context context, String track, String videos, boolean tall) {
         File target = file(context, track);
         Long wait = notBefore.get(track);
         if (target == null || !allowed(track) || target.isFile() || wait != null && System.currentTimeMillis() < wait
-                || !pending.add(track)) return null;
+                || !pending.add(track)) return;
         long token = generation;
-        return worker.submit(() -> {
+        submit(() -> {
             long started = android.os.SystemClock.elapsedRealtime();
             File found = new File(target.getParentFile(), target.getName() + "." + token + ".apple");
             try {
@@ -77,7 +85,7 @@ final class CanvasCache {
             }
         });
     }
-    /** Moves a finished download into the cache, then drops the oldest beyond three videos or the size bound. */
+    /** Moves a finished download into the cache, then drops the least recently shown beyond the count or size bound. */
     private static synchronized boolean commit(File temporary, File target, String track, long token) throws IOException {
         if (token != generation || !allowed(track)) return false;
         if (!temporary.renameTo(target)) throw new IOException("Canvas cache could not be committed");
@@ -85,7 +93,7 @@ final class CanvasCache {
         if (files != null) {
             Arrays.sort(files, Comparator.comparingLong(File::lastModified));
             long total = 0; for (File file : files) total += file.length();
-            for (int i = 0; i < files.length && (total > MAX_TOTAL || files.length - i > 3); i++) {
+            for (int i = 0; i < files.length && (total > MAX_TOTAL || files.length - i > MAX_FILES); i++) {
                 if (!files[i].equals(target) && files[i].delete()) total -= files[i].length();
             }
         }

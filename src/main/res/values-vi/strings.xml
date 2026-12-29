@@ -19,5 +19,5 @@
     <string name="schema_cover_blur">Độ mờ Canvas phía sau ảnh bìa hoặc lời bài hát</string>
     <string name="schema_cover_dim">Mức làm tối Canvas phía sau ảnh bìa hoặc lời bài hát</string>
     <string name="schema_cache">Số video Canvas đã lưu trong bộ nhớ đệm: %1$d</string>
-    <string name="schema_note">Đây là tính năng thử nghiệm. HyperCanvas chỉ nhận được video khi Spotify tải Canvas, nên có thể cần mở màn hình Đang phát của Spotify trước. Bài hát không có Canvas vẫn dùng nền ảnh bìa thông thường. Chỉ lưu video do Spotify cung cấp, tối đa ba video quanh bài đang phát. Khi tắt HyperCanvas, bộ nhớ đệm sẽ được xóa. Video ngừng phát khi tắt màn hình. Ảnh bìa động của Apple Music được tải từ Apple, kể cả khi dùng dữ liệu di động.</string>
+    <string name="schema_note">Đây là tính năng thử nghiệm. HyperCanvas chỉ nhận được video khi Spotify tải Canvas, nên có thể cần mở màn hình Đang phát của Spotify trước. Bài hát không có Canvas vẫn dùng nền ảnh bìa thông thường. Giữ lại tối đa 10 video gần đây (không quá 200 MB). Khi tắt HyperCanvas, bộ nhớ đệm sẽ được xóa. Video ngừng phát khi tắt màn hình. Ảnh bìa động của Apple Music được tải từ Apple, kể cả khi dùng dữ liệu di động.</string>
 </resources>

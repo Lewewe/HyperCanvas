@@ -61,7 +61,14 @@ public final class CanvasProvider extends ContentProvider {
     private boolean enabled() {
         return CanvasPolicy.enabled(prefs.getBoolean("enabled", false), prefs.getBoolean("hostBlocked", false));
     }
-    @Override public synchronized Bundle call(String method, String arg, Bundle data) {
+    @Override public Bundle call(String method, String arg, Bundle data) {
+        Bundle out = handle(method, arg, data);
+        // HyperOS freezes this process, sockets and all, seconds after its last call returns, so
+        // System UI leaves this one open until the downloads end. Outside the lock: the rest go on.
+        if ("await".equals(method)) CanvasCache.await();
+        return out;
+    }
+    private synchronized Bundle handle(String method, String arg, Bundle data) {
         boolean own = Binder.getCallingUid() == android.os.Process.myUid();
         boolean host = host(), spotify = caller("com.spotify.music"), system = caller("com.android.systemui");
         if (!own && !host && !spotify && !system) throw new SecurityException("Untrusted Canvas bridge caller");
@@ -118,7 +125,7 @@ public final class CanvasProvider extends ContentProvider {
                     data == null ? null : data.getString("next"), recent);
             if (!tracks.isEmpty() && enabled()) {
                 prefs.edit().putString("recentTracks", new org.json.JSONArray(tracks).toString()).apply();
-                CanvasCache.window(getContext(), tracks);
+                CanvasCache.window(tracks);
                 try {
                     JSONObject entries = new JSONObject(prefs.getString("entries", "{}"));
                     java.util.ArrayList<String> remove = new java.util.ArrayList<>();
@@ -144,16 +151,12 @@ public final class CanvasProvider extends ContentProvider {
                     getContext().getContentResolver().notifyChange(URI, null);
                 } catch (Exception ignored) { }
             }
-        } else if ("apple".equals(method)) {
-            if (!system) throw new SecurityException("Only System UI can ask for Apple Music artwork");
+        } else if ("await".equals(method)) {
+            if (!system) throw new SecurityException("Only System UI can wait for downloads");
             String track = CanvasPolicy.track(arg);
-            java.util.concurrent.Future<?> fetch = enabled() && data != null && !track.isEmpty()
-                    ? CanvasCache.fetchApple(getContext(), track, data.getString("videos", ""), data.getBoolean("tall")) : null;
-            // HyperOS freezes this process, sockets and all, seconds after its last call returns,
-            // so the call lasts as long as the download.
-            if (fetch != null) try {
-                fetch.get(90, java.util.concurrent.TimeUnit.SECONDS);
-            } catch (Exception ignored) { }
+            String videos = data == null ? "" : data.getString("videos", "");
+            if (enabled() && !track.isEmpty() && !videos.isEmpty())
+                CanvasCache.fetchApple(getContext(), track, videos, data.getBoolean("tall"));
         } else if ("heartbeat".equals(method)) {
             if (!spotify && !system) throw new SecurityException("Only hooked processes can report status");
             SharedPreferences.Editor editor = prefs.edit()
@@ -210,6 +213,9 @@ public final class CanvasProvider extends ContentProvider {
                 String url = entries.optString(track);
                 if (file != null && file.isFile()) {
                     out.putString("url", URI + "/video/" + track.substring(14));
+                    // The cache drops the least recently shown.
+                    long now = System.currentTimeMillis();
+                    if (now - file.lastModified() > 60_000L) file.setLastModified(now);
                 } else if (CanvasPolicy.video(url)) CanvasCache.fetch(getContext(), track, url);
             }
         } catch (Exception ignored) { }

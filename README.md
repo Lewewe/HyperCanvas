@@ -27,7 +27,7 @@
 | 🕐 **Glass clock** | The lock screen clock's glass blurs the moving video instead of the wallpaper (TextureView only) |
 | 💊 **Collapsed player** | Choose to keep Canvas playing when the media player shrinks to the capsule |
 | ⏸️ **Smart pause** | Stops when the music stops or the password screen comes up, and holds a still frame on the AOD to save battery |
-| 💾 **Small cache** | Keeps no more than three videos on the phone, so it never eats your storage |
+| 💾 **Small cache** | Keeps up to 10 videos (200 MB at most), so what you replayed shows right away |
 | ⚙️ **Two renderers** | TextureView by default. OpenGL ES with GPU blur is there to try, but still experimental |
 
 A track with no Canvas just keeps the usual artwork background.
