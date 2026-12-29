@@ -21,20 +21,28 @@ final class BandLayer extends FrameLayout {
         bottom.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
     }
 
-    /** band: left, top, side, feather in screen pixels; null is the whole screen. */
-    void place(int[] band) {
+    /**
+     * band: left, top, side, feather in screen pixels; null is the whole screen.
+     * A tall video (a Canvas) is not the cover's picture: over the still's own feathered edges the
+     * two showed double. It reaches a feather further each way, hides the still whole and fades
+     * into the blur beyond. A square video is the cover's picture, and stays on it.
+     */
+    void place(int[] band, boolean tall) {
         ViewGroup.LayoutParams params = getLayoutParams();
         if (params == null) return;
         int side = band == null ? ViewGroup.LayoutParams.MATCH_PARENT : band[2];
         int fade = band == null ? 0 : band[3];
-        float x = band == null ? 0f : band[0], y = band == null ? 0f : band[1];
-        if (params.width == side && fade == feather && getTranslationX() == x && getTranslationY() == y) return;
-        params.width = params.height = side;
+        int extra = tall ? fade : 0;
+        int height = band == null ? side : side + 2 * extra;
+        float x = band == null ? 0f : band[0], y = band == null ? 0f : band[1] - extra;
+        if (params.width == side && params.height == height && fade == feather && getTranslationX() == x && getTranslationY() == y) return;
+        params.width = side;
+        params.height = height;
         setLayoutParams(params);
         setTranslationX(x);
         setTranslationY(y);
         feather = fade;
-        shade(side, side);
+        shade(side, height);
         invalidate();
     }
 

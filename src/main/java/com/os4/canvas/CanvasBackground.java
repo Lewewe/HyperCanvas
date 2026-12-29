@@ -361,7 +361,7 @@ final class CanvasBackground {
         layer.addView(dim, new FrameLayout.LayoutParams(-1, -1));
         parent.addView(layer, keyguardAbove == null ? parent.getChildCount() : parent.indexOfChild(keyguardAbove),
                 new ViewGroup.LayoutParams(-1, -1));
-        layer.place(band);
+        placeLayer();
         orderLayer();
         final CanvasGlVideoView pending = glVideo;
         if (pending != null) main.postDelayed(new Runnable() {
@@ -426,7 +426,7 @@ final class CanvasBackground {
                 MediaPlayer created = new MediaPlayer(); player = created;
                 created.setSurface(next); created.setVolume(0f, 0f); created.setLooping(true);
                 created.setOnPreparedListener(p -> { if (token == generation) p.start(); });
-                created.setOnVideoSizeChangedListener((p, w, h) -> main.post(() -> { if (token == generation) { videoW = w; videoH = h; transform(); } }));
+                created.setOnVideoSizeChangedListener((p, w, h) -> main.post(() -> { if (token == generation) { videoW = w; videoH = h; placeLayer(); transform(); } }));
                 created.setOnInfoListener((p, what, extra) -> {
                     if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
                         if (token == generation && (!wantedPlaying || !presentationVisible || bouncerVisible || frozenInAod)) p.pause();
@@ -450,6 +450,9 @@ final class CanvasBackground {
                     else { failedUrl = url; retryAt = SystemClock.uptimeMillis() + 30000L; clear(); host(false, false); }
                 } }); }
         });
+    }
+    private static void placeLayer() {
+        if (layer != null) layer.place(band, videoH > videoW);
     }
     private static void transform() {
         if (glVideo != null) { glVideo.setVideoSize(videoW, videoH); return; }
@@ -583,7 +586,7 @@ final class CanvasBackground {
                     if (!hostFullCover) band = null;
                     else if (placed != null) band = placed;
                     if (band != null && glVideo != null) { clear(); return; }
-                    if (layer != null) layer.place(band);
+                    placeLayer();
                 }
                 bouncerVisible = result != null && result.getBoolean("canvasBouncer");
                 presentationVisible = result == null || result.getBoolean("canvasVisible", true);
