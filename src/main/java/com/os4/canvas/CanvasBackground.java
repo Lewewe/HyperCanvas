@@ -198,6 +198,7 @@ final class CanvasBackground {
                             file.write(marker);
                         } catch (Exception ignored) { }
                     }
+                    if (selected == null) holdProvider(false);
                     Bundle neighbors = new Bundle();
                     if (selected != null && !track.isEmpty()) {
                         java.util.List<MediaSession.QueueItem> queue = selected.getQueue();
@@ -209,6 +210,7 @@ final class CanvasBackground {
                                 break;
                             }
                         }
+                        holdProvider(true);
                         context.getContentResolver().call(CanvasProvider.URI, "window", track, neighbors);
                         if (apple && metadata != null) {
                             Bundle song = new Bundle();
@@ -517,6 +519,18 @@ final class CanvasBackground {
     }
     /** The setting for the current track's player: show the video as HMC-E's big cover art, not behind it. */
     private static boolean asCover() { return CanvasPolicy.isApple(currentTrack) ? appleAsCover : spotifyAsCover; }
+    private static android.content.ContentProviderClient providerHold;
+    /**
+     * HyperOS cuts a background app's network. A provider client held from System UI keeps ours out
+     * of the background while music plays, long enough for a download to finish. Taken again each
+     * time, so a killed provider process is bound again.
+     */
+    private static void holdProvider(boolean on) {
+        android.content.ContentProviderClient next = on
+                ? context.getContentResolver().acquireUnstableContentProviderClient(CanvasProvider.URI) : null;
+        if (providerHold != null) providerHold.close();
+        providerHold = next;
+    }
     private static void host(boolean ready, boolean temporary) { host(ready, temporary, false); }
     /** visibilityOnly: only asks whether to show, without telling the host anything new. */
     private static void host(boolean ready, boolean temporary, boolean visibilityOnly) {

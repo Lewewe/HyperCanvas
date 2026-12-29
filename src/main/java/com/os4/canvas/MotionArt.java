@@ -135,7 +135,7 @@ final class MotionArt {
                 return fallback;
             }
         }
-        if (!anyAnswer) throw new Transient("no storefront answered");
+        if (!anyAnswer) throw new Transient("no storefront answered: " + lastFailure);
         return null;
     }
 
@@ -287,6 +287,9 @@ final class MotionArt {
 
     // ================================================================ network
 
+    /** Why the last request got nothing, for the diagnostics line. */
+    private static volatile String lastFailure = "";
+
     private static String fetch(String url) {
         HttpURLConnection c = null;
         try {
@@ -294,7 +297,10 @@ final class MotionArt {
             c.setConnectTimeout(6000);
             c.setReadTimeout(10000);
             c.setRequestProperty("User-Agent", UA);
-            if (c.getResponseCode() != 200) return null;
+            if (c.getResponseCode() != 200) {
+                lastFailure = "HTTP " + c.getResponseCode();
+                return null;
+            }
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             try (InputStream in = c.getInputStream()) {
                 byte[] buf = new byte[32768];
@@ -303,6 +309,7 @@ final class MotionArt {
             }
             return out.toString("UTF-8");
         } catch (java.io.IOException e) {
+            lastFailure = e.toString();
             return null;
         } finally {
             if (c != null) c.disconnect();
