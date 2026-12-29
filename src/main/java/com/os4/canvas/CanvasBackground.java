@@ -98,6 +98,7 @@ final class CanvasBackground {
     }
     static void track(View value) { main.post(() -> clock = new WeakReference<>(value)); }
     private static final String APPLE_MUSIC = "com.apple.android.music";
+    private static volatile boolean spotifyAsCover, appleAsCover;
     static void start(Context value) {
         if (context != null) return;
         context = value;
@@ -135,6 +136,8 @@ final class CanvasBackground {
                 boolean enabled = config != null && config.getBoolean("enabled");
                 showInPill = config != null && config.getBoolean("showInPill");
                 clockGlass = config != null && config.getBoolean("clockGlass");
+                spotifyAsCover = config != null && config.getInt("styleSpotify") == 1;
+                appleAsCover = config != null && config.getInt("styleApple") == 1;
                 syncClockGlass();
                 keepCacheClient(enabled && interactive && locked);
                 if (!enabled || !interactive || !locked) {
@@ -512,6 +515,8 @@ final class CanvasBackground {
         if (frozenImage != null) frozenImage.setRenderEffect(effect);
         if (frozenDim != null) frozenDim.setAlpha(shownDim);
     }
+    /** The setting for the current track's player: show the video as HMC-E's big cover art, not behind it. */
+    private static boolean asCover() { return CanvasPolicy.isApple(currentTrack) ? appleAsCover : spotifyAsCover; }
     private static void host(boolean ready, boolean temporary) { host(ready, temporary, false); }
     /** visibilityOnly: only asks whether to show, without telling the host anything new. */
     private static void host(boolean ready, boolean temporary, boolean visibilityOnly) {
@@ -519,7 +524,7 @@ final class CanvasBackground {
         querying = true;
         final long request = ++hostRequest, sceneGeneration = generation;
         Intent intent = new Intent("com.os4.musiccover.PROBE").setPackage("com.android.systemui")
-            .putExtra("frozenInAod", frozenInAod).putExtra("showInPill", showInPill).putExtra("backdropAllowed", backdropAllowed).putExtra("artworkFallback", artworkFallback).putExtra("op", "canvasframe").putExtra("ready", ready).putExtra("temporary", temporary).putExtra("track", currentTrack)
+            .putExtra("frozenInAod", frozenInAod).putExtra("showInPill", showInPill).putExtra("backdropAllowed", backdropAllowed).putExtra("artworkFallback", artworkFallback).putExtra("asCover", asCover()).putExtra("video", desired).putExtra("op", "canvasframe").putExtra("ready", ready).putExtra("temporary", temporary).putExtra("track", currentTrack)
             .putExtra("visibilityOnly", visibilityOnly);
         BroadcastOptions options = BroadcastOptions.makeBasic(); options.setShareIdentityEnabled(true);
         context.sendOrderedBroadcast(intent, null, options.toBundle(), new BroadcastReceiver() {

@@ -91,6 +91,8 @@ public final class CanvasProvider extends ContentProvider {
                 .putBoolean("showInPill", data.getBoolean("showInPill"))
                 .putBoolean("clockGlass", data.getBoolean("clockGlass", prefs.getBoolean("clockGlass", true)))
                 .putInt("renderer", data.getInt("renderer", prefs.getInt("renderer", 0)) == 1 ? 1 : 0)
+                .putInt("styleSpotify", data.getInt("styleSpotify", prefs.getInt("styleSpotify", 0)) == 1 ? 1 : 0)
+                .putInt("styleApple", data.getInt("styleApple", prefs.getInt("styleApple", 0)) == 1 ? 1 : 0)
                 .putInt("dim", Math.max(0, Math.min(80, data.getInt("dim", 35))))
                 .putInt("blur", Math.max(0, Math.min(40, data.getInt("blur", 18))))
                 .putInt("coverDim", Math.max(0, Math.min(80, data.getInt("coverDim", 45)))).apply();
@@ -169,6 +171,8 @@ public final class CanvasProvider extends ContentProvider {
         out.putBoolean("showInPill", prefs.getBoolean("showInPill", false));
         out.putBoolean("clockGlass", prefs.getBoolean("clockGlass", true));
         out.putInt("renderer", prefs.getInt("renderer", 0));
+        out.putInt("styleSpotify", prefs.getInt("styleSpotify", 0));
+        out.putInt("styleApple", prefs.getInt("styleApple", 0));
         out.putInt("dim", prefs.getInt("dim", 35));
         out.putInt("blur", prefs.getInt("blur", 18));
         out.putInt("coverDim", prefs.getInt("coverDim", 45));

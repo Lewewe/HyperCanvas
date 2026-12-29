@@ -25,6 +25,7 @@ final class CanvasPolicy {
         }
         return result;
     }
+    static boolean isApple(String track) { return track.startsWith("spotify:track:AM"); }
     /**
      * Apple Music has no id to match on, so an album (or a lone song) is filed under a made-up
      * track of Spotify's shape, and the window, cache and video paths serve it unchanged.

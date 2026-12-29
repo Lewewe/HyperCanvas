@@ -36,17 +36,16 @@ final class Schema {
         Bundle note = item(c, "text", null, 0, 0);
         note.putString("text", c.getString(R.string.schema_note));
         ArrayList<Bundle> groups = new ArrayList<>();
-        String display = c.getString(R.string.schema_group_display), effects = c.getString(R.string.schema_group_effects);
         groups.add(group(null, enabled));
-        groups.add(group(display, renderer));
-        groups.add(group(display,
+        groups.add(group("Spotify", style(c, "styleSpotify")));
+        groups.add(group("Apple Music", style(c, "styleApple")));
+        groups.add(group(null, renderer,
             item(c, "switch", "showInPill", R.string.schema_show_in_pill, R.string.schema_show_in_pill_summary, "enabled"),
             glass));
-        groups.add(group(effects, slider(c, "dim", R.string.schema_dim, 80, 35, "%")));
-        groups.add(group(effects,
+        groups.add(group(null, slider(c, "dim", R.string.schema_dim, 80, 35, "%"),
             slider(c, "blur", R.string.schema_cover_blur, 40, 18, ""),
             slider(c, "coverDim", R.string.schema_cover_dim, 80, 45, "%")));
-        groups.add(group(effects, cache));
+        groups.add(group(null, cache));
         groups.add(group(null, note));
         Bundle out = new Bundle();
         out.putParcelableArrayList("groups", groups);
@@ -60,6 +59,14 @@ final class Schema {
         if (title != 0) b.putString("title", c.getString(title));
         if (summary != 0) b.putString("summary", c.getString(summary));
         if (requires.length > 0) b.putStringArray("requires", requires);
+        return b;
+    }
+
+    /** How one player's video shows: behind the player page, or in the place of the big cover art. */
+    private static Bundle style(Context c, String key) {
+        Bundle b = item(c, "choice", key, R.string.schema_style, R.string.schema_style_summary, "enabled");
+        b.putStringArrayList("choices", new ArrayList<>(Arrays.asList(
+            c.getString(R.string.schema_style_full), c.getString(R.string.schema_style_cover))));
         return b;
     }
 
