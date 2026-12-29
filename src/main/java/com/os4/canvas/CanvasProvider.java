@@ -157,6 +157,7 @@ public final class CanvasProvider extends ContentProvider {
             String videos = data == null ? "" : data.getString("videos", "");
             if (enabled() && !track.isEmpty() && !videos.isEmpty())
                 CanvasCache.fetchApple(getContext(), track, videos, data.getBoolean("tall"));
+            return out;
         } else if ("heartbeat".equals(method)) {
             if (!spotify && !system) throw new SecurityException("Only hooked processes can report status");
             SharedPreferences.Editor editor = prefs.edit()

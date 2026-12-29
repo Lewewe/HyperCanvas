@@ -100,6 +100,8 @@ final class CanvasBackground {
     private static final String APPLE_MUSIC = "com.apple.android.music";
     private static final String APPLE_VIDEOS = "com.apple.android.music.playback.metadata.ALBUM_EDITORIAL_VIDEOS";
     private static volatile boolean spotifyAsCover, appleAsCover, hostFullCover;
+    private static String lastWindow = "";
+    private static boolean hasVideo;
     static void start(Context value) {
         if (context != null) return;
         context = value;
@@ -114,6 +116,11 @@ final class CanvasBackground {
                 } else { worker.removeCallbacks(tick); worker.post(tick); }
             }
         }, new IntentFilter() {{ addAction("com.os4.canvas.SCENE_CHANGED"); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT); }}, Context.RECEIVER_NOT_EXPORTED);
+        // A player appearing or taking over is an event too, not something to find on the next tick.
+        try {
+            context.getSystemService(MediaSessionManager.class)
+                    .addOnActiveSessionsChangedListener(sessions -> wake(), null, worker);
+        } catch (RuntimeException e) { android.util.Log.w("MCCanvas", "No session events", e); }
         worker.post(tick);
     }
     private static final Runnable tick = new Runnable() {
@@ -212,7 +219,12 @@ final class CanvasBackground {
                                 break;
                             }
                         }
-                        context.getContentResolver().call(CanvasProvider.URI, "window", track, neighbors);
+                        // A cached video under an unchanged queue has nothing left to prepare.
+                        String ids = track + neighbors.getString("previous", "") + neighbors.getString("next", "");
+                        if (!hasVideo || !ids.equals(lastWindow)) {
+                            context.getContentResolver().call(CanvasProvider.URI, "window", track, neighbors);
+                            lastWindow = ids;
+                        }
                         String videos = apple && metadata != null ? metadata.getString(APPLE_VIDEOS) : null;
                         Bundle song = new Bundle();
                         if (videos != null) song.putString("videos", videos);
@@ -221,6 +233,7 @@ final class CanvasBackground {
                     }
                     Bundle result = context.getContentResolver().call(CanvasProvider.URI, "query", track, null);
                     String url = result == null ? "" : result.getString("url", "");
+                    hasVideo = !url.isEmpty();
                     boolean temporary = selected == null;
                     if (!url.equals(CanvasProvider.URI + "/video/" + (track.isEmpty() ? "" : track.substring(14)))) main.post(() -> {
                         if (holdForCanvas(track, temporary)) return;

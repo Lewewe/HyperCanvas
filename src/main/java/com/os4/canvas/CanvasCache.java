@@ -67,7 +67,7 @@ final class CanvasCache {
                 if (token != generation || !allowed(track)) return;
                 target.getParentFile().mkdirs();
                 String master = MotionArt.video(videos, tall);
-                if (master == null || !MotionArt.download(master, found, tall)) {
+                if (master == null || !MotionArt.download(master, found)) {
                     notBefore.put(track, System.currentTimeMillis() + 7L * 24 * 3600 * 1000);
                     diagnostic(context, track + " no motion artwork");
                     return;
