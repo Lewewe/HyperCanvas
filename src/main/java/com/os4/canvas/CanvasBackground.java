@@ -92,7 +92,7 @@ final class CanvasBackground {
             boolean drawn = glVideo == null || frozenInAod && frozenImage != null;
             boolean framed = firstFrame || thawPending && frozenImage != null;
             // Fading in or out too: the glass blends the wallpaper and the video at its alpha.
-            boolean shown = layer != null && band == null && framed && drawn
+            boolean shown = layer != null && framed && drawn
                     && presentationVisible && surface.getVisibility() == View.VISIBLE;
             ClockGlass.set(shown, shown && clockGlass, layer != null ? layer.getRootView() : null);
         });
@@ -353,6 +353,7 @@ final class CanvasBackground {
                     // taking the frozen frame out here left a null child in that walk and
                     // crashed SystemUI. It goes after this frame instead.
                     if (texture == created && thawPending) main.post(() -> { if (texture == created) finishThaw(); });
+                    if (texture == created && band != null && behindOf != generation) main.post(CanvasBackground::grabBehind);
                 }
             });
         }
@@ -361,6 +362,7 @@ final class CanvasBackground {
         layer.addView(dim, new FrameLayout.LayoutParams(-1, -1));
         parent.addView(layer, keyguardAbove == null ? parent.getChildCount() : parent.indexOfChild(keyguardAbove),
                 new ViewGroup.LayoutParams(-1, -1));
+        behindOf = -1L;
         placeLayer();
         orderLayer();
         final CanvasGlVideoView pending = glVideo;
@@ -452,7 +454,21 @@ final class CanvasBackground {
         });
     }
     private static void placeLayer() {
-        if (layer != null) layer.place(band, videoH > videoW);
+        if (layer == null) return;
+        layer.place(band, videoH > videoW);
+        grabBehind();
+    }
+    /** Which video the blur behind the band was taken from. */
+    private static long behindOf = -1L;
+    /** Once a video, from its first frame: a moving blur cost frames. */
+    private static void grabBehind() {
+        if (layer == null || band == null || behindOf == generation || !firstFrame
+                || texture == null || !texture.isAvailable()) return;
+        try {
+            Bitmap small = texture.getBitmap(Bitmap.createBitmap(54, 120, Bitmap.Config.ARGB_8888));
+            behindOf = generation;
+            layer.behind(small);
+        } catch (IllegalStateException ignored) { }
     }
     private static void transform() {
         if (glVideo != null) { glVideo.setVideoSize(videoW, videoH); return; }

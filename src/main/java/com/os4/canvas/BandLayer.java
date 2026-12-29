@@ -1,69 +1,129 @@
 package com.os4.canvas;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
 import android.graphics.Canvas;
+import android.graphics.ComposeShader;
 import android.graphics.LinearGradient;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.PorterDuff;
-import android.graphics.PorterDuffXfermode;
+import android.graphics.Rect;
 import android.graphics.Shader;
-import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
-/** The video's layer: the whole screen, or the square band of HMC-E's full screen cover. */
+/**
+ * The video's layer. Over HMC-E's full screen cover the video sits in the cover's band on a blur of
+ * its own first frame (the cover's picture behind it was another picture). The band's edges are
+ * that blur drawn back over the video, fading: no offscreen buffer for every video frame.
+ */
 final class BandLayer extends FrameLayout {
-    private final Paint top = new Paint(), bottom = new Paint();
+    private final Paint top = new Paint(Paint.FILTER_BITMAP_FLAG), bottom = new Paint(Paint.FILTER_BITMAP_FLAG),
+            stretch = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final Rect rect = new Rect();
+    private int[] band;
+    private boolean tall;
     private int feather;
+    private Bitmap frame;
 
     BandLayer(Context context) {
         super(context);
-        top.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
-        bottom.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
     }
 
     /**
-     * band: left, top, side, feather in screen pixels; null is the whole screen.
-     * A tall video (a Canvas) is not the cover's picture: over the still's own feathered edges the
-     * two showed double. It reaches a feather further each way, hides the still whole and fades
-     * into the blur beyond. A square video is the cover's picture, and stays on it.
+     * band: left, top, side, feather in screen pixels; null is the whole screen. A tall video
+     * (a Canvas) has picture to spare, so it reaches half a feather higher and a feather lower;
+     * higher than that it stood behind the clock.
      */
-    void place(int[] band, boolean tall) {
-        ViewGroup.LayoutParams params = getLayoutParams();
-        if (params == null) return;
-        int side = band == null ? ViewGroup.LayoutParams.MATCH_PARENT : band[2];
-        int fade = band == null ? 0 : band[3];
-        int extra = tall ? fade : 0;
-        int height = band == null ? side : side + 2 * extra;
-        float x = band == null ? 0f : band[0], y = band == null ? 0f : band[1] - extra;
-        if (params.width == side && params.height == height && fade == feather && getTranslationX() == x && getTranslationY() == y) return;
-        params.width = side;
-        params.height = height;
-        setLayoutParams(params);
-        setTranslationX(x);
-        setTranslationY(y);
-        feather = fade;
-        shade(side, height);
+    void place(int[] next, boolean tallVideo) {
+        if (tallVideo == tall && java.util.Arrays.equals(next, band)) return;
+        band = next;
+        tall = tallVideo;
+        feather = next == null ? 0 : next[3];
+        if (next != null) {
+            int extra = tallVideo ? feather : 0;
+            rect.set(next[0], next[1] - extra / 2, next[0] + next[2], next[1] + next[2] + extra);
+        }
+        shade();
+        requestLayout();
         invalidate();
     }
 
-    private void shade(int w, int h) {
-        if (feather <= 0 || h <= 0) return;
-        top.setShader(new LinearGradient(0, 0, 0, feather, 0x00000000, 0xFF000000, Shader.TileMode.CLAMP));
-        bottom.setShader(new LinearGradient(0, h - feather, 0, h, 0xFF000000, 0x00000000, Shader.TileMode.CLAMP));
+    /** A small frame of the video; blurred and dimmed here, it is stretched behind the band. */
+    void behind(Bitmap small) {
+        int w = small.getWidth(), h = small.getHeight();
+        int[] pixels = new int[w * h], pass = new int[w * h];
+        small.getPixels(pixels, 0, w, 0, 0, w, h);
+        for (int i = 0; i < 3; i++) {
+            box(pixels, pass, w, h, 1, w);
+            box(pass, pixels, h, w, w, 1);
+        }
+        for (int i = 0; i < pixels.length; i++) {
+            int c = pixels[i];
+            pixels[i] = 0xFF000000 | (((c >> 16 & 255) * 235 >> 8) << 16) | (((c >> 8 & 255) * 235 >> 8) << 8)
+                    | ((c & 255) * 235 >> 8);
+        }
+        small.setPixels(pixels, 0, w, 0, 0, w, h);
+        // Enlarged smoothly here: the edge shaders sample it unfiltered, in blocks.
+        frame = Bitmap.createScaledBitmap(small, w * 5, h * 5, true);
+        shade();
+        invalidate();
+    }
+
+    /** One box blur of radius 4 along lines of [length] pixels [step] apart. */
+    private static void box(int[] from, int[] to, int length, int lines, int step, int next) {
+        final int r = 4;
+        for (int line = 0; line < lines; line++) {
+            for (int i = 0; i < length; i++) {
+                int red = 0, green = 0, blue = 0;
+                for (int k = -r; k <= r; k++) {
+                    int c = from[line * next + Math.max(0, Math.min(length - 1, i + k)) * step];
+                    red += c >> 16 & 255; green += c >> 8 & 255; blue += c & 255;
+                }
+                int n = 2 * r + 1;
+                to[line * next + i * step] = 0xFF000000 | red / n << 16 | green / n << 8 | blue / n;
+            }
+        }
+    }
+
+    private void shade() {
+        int w = getWidth(), h = getHeight();
+        if (band == null || frame == null || w <= 0 || h <= 0) return;
+        BitmapShader picture = new BitmapShader(frame, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+        Matrix fill = new Matrix();
+        fill.setScale(w / (float) frame.getWidth(), h / (float) frame.getHeight());
+        picture.setLocalMatrix(fill);
+        top.setShader(new ComposeShader(picture, new LinearGradient(0, rect.top, 0, rect.top + feather,
+                0xFF000000, 0x00000000, Shader.TileMode.CLAMP), PorterDuff.Mode.DST_IN));
+        bottom.setShader(new ComposeShader(picture, new LinearGradient(0, rect.bottom - feather, 0, rect.bottom,
+                0x00000000, 0xFF000000, Shader.TileMode.CLAMP), PorterDuff.Mode.DST_IN));
     }
 
     @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
         super.onSizeChanged(w, h, oldW, oldH);
-        shade(w, h);
+        shade();
+    }
+
+    @Override protected void onMeasure(int widthSpec, int heightSpec) {
+        super.onMeasure(widthSpec, heightSpec);
+        if (band == null) return;
+        for (int i = 0; i < getChildCount(); i++) {
+            getChildAt(i).measure(MeasureSpec.makeMeasureSpec(rect.width(), MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(rect.height(), MeasureSpec.EXACTLY));
+        }
+    }
+
+    @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        if (band == null) { super.onLayout(changed, l, t, r, b); return; }
+        for (int i = 0; i < getChildCount(); i++) getChildAt(i).layout(rect.left, rect.top, rect.right, rect.bottom);
     }
 
     @Override protected void dispatchDraw(Canvas canvas) {
-        if (feather <= 0) { super.dispatchDraw(canvas); return; }
-        int w = getWidth(), h = getHeight();
-        int save = canvas.saveLayer(0, 0, w, h, null);
+        if (band == null || frame == null) { super.dispatchDraw(canvas); return; }
+        canvas.drawBitmap(frame, null, new Rect(0, 0, getWidth(), getHeight()), stretch);
         super.dispatchDraw(canvas);
-        canvas.drawRect(0, 0, w, feather, top);
-        canvas.drawRect(0, h - feather, w, h, bottom);
-        canvas.restoreToCount(save);
+        canvas.drawRect(rect.left, rect.top, rect.right, rect.top + feather, top);
+        canvas.drawRect(rect.left, rect.bottom - feather, rect.right, rect.bottom, bottom);
     }
 }
