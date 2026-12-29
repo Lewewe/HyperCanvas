@@ -17,6 +17,17 @@ import java.util.Locale;
 final class Schema {
     private Schema() {}
 
+    /** An HMC-E from before Apple Music covers and the cover styles would leave them looking broken. */
+    static boolean hostPlaysVideos(Context context) {
+        try {
+            Bundle meta = context.getPackageManager().getApplicationInfo("top.yzc26623.HMCEnhanced",
+                    android.content.pm.PackageManager.GET_META_DATA).metaData;
+            return meta != null && meta.getBoolean("hypercanvas.videoCovers");
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return false;
+        }
+    }
+
     static Bundle build(Context context, String localeTag) {
         Context c = context;
         if (localeTag != null) {
@@ -37,8 +48,14 @@ final class Schema {
         note.putString("text", c.getString(R.string.schema_note));
         ArrayList<Bundle> groups = new ArrayList<>();
         groups.add(group(null, enabled));
-        groups.add(group("Spotify", style(c, "styleSpotify")));
-        groups.add(group("Apple Music", style(c, "styleApple")));
+        if (hostPlaysVideos(context)) {
+            groups.add(group("Spotify", style(c, "styleSpotify")));
+            groups.add(group("Apple Music", style(c, "styleApple")));
+        } else {
+            Bundle update = item(c, "text", null, 0, 0);
+            update.putString("text", c.getString(R.string.schema_update_host));
+            groups.add(group(null, update));
+        }
         groups.add(group(null, renderer,
             item(c, "switch", "showInPill", R.string.schema_show_in_pill, R.string.schema_show_in_pill_summary, "enabled"),
             glass));

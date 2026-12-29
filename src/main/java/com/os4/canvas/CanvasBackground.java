@@ -99,6 +99,12 @@ final class CanvasBackground {
     }
     static void track(View value) { main.post(() -> clock = new WeakReference<>(value)); }
     private static final String APPLE_MUSIC = "com.apple.android.music";
+    /** Read once: a new HMC-E only runs after SystemUI restarts, and this with it. */
+    private static Boolean hostVideos;
+    private static boolean hostVideos() {
+        if (hostVideos == null) hostVideos = Schema.hostPlaysVideos(context);
+        return hostVideos;
+    }
     private static final String APPLE_VIDEOS = "com.apple.android.music.playback.metadata.ALBUM_EDITORIAL_VIDEOS";
     private static volatile boolean spotifyAsCover, appleAsCover, hostFullCover;
     private static String lastWindow = "";
@@ -176,7 +182,7 @@ final class CanvasBackground {
                     MediaController selected = null;
                     for (MediaController item : sessions.getActiveSessions(null)) {
                         PlaybackState state = item.getPlaybackState();
-                        if (("com.spotify.music".equals(item.getPackageName()) || APPLE_MUSIC.equals(item.getPackageName())) && state != null
+                        if (("com.spotify.music".equals(item.getPackageName()) || APPLE_MUSIC.equals(item.getPackageName()) && hostVideos()) && state != null
                                 && CanvasPolicy.acceptPlaybackState(state.getState(), firstFrame && watched != null
                                     && watched.getSessionToken().equals(item.getSessionToken()))) {
                             // Spotify paused in the background must not shadow Apple Music playing.
@@ -556,7 +562,7 @@ final class CanvasBackground {
     /** The setting for the current track's player: show the video as HMC-E's big cover art, not behind it. */
     private static boolean asCover() {
         // HMC-E's full screen cover takes the same place as a backdrop: the video is the cover then.
-        return hostFullCover || (CanvasPolicy.isApple(currentTrack) ? appleAsCover : spotifyAsCover);
+        return hostVideos() && (hostFullCover || (CanvasPolicy.isApple(currentTrack) ? appleAsCover : spotifyAsCover));
     }
     private static final java.util.concurrent.atomic.AtomicBoolean awaiting = new java.util.concurrent.atomic.AtomicBoolean();
     private static final java.util.concurrent.ExecutorService waiter = java.util.concurrent.Executors.newSingleThreadExecutor();
