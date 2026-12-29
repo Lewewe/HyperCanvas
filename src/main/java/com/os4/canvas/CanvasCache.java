@@ -46,20 +46,20 @@ final class CanvasCache {
     }
     /** When to ask the store about an album again: a week after a miss, soon after a failed request. */
     private static final Map<String, Long> notBefore = new ConcurrentHashMap<>();
-    static synchronized void fetchApple(Context context, String track, String title, String artist, String album, long duration) {
+    static synchronized java.util.concurrent.Future<?> fetchApple(Context context, String track, String videos, boolean tall) {
         File target = file(context, track);
         Long wait = notBefore.get(track);
         if (target == null || !allowed(track) || target.isFile() || wait != null && System.currentTimeMillis() < wait
-                || !pending.add(track)) return;
+                || !pending.add(track)) return null;
         long token = generation;
-        worker.execute(() -> {
+        return worker.submit(() -> {
             long started = android.os.SystemClock.elapsedRealtime();
             File found = new File(target.getParentFile(), target.getName() + "." + token + ".apple");
             try {
                 if (token != generation || !allowed(track)) return;
                 target.getParentFile().mkdirs();
-                MotionArt.Found art = MotionArt.find(title, artist, album, duration);
-                if (art == null || !MotionArt.download(art.master, found)) {
+                String master = MotionArt.video(videos, tall);
+                if (master == null || !MotionArt.download(master, found, tall)) {
                     notBefore.put(track, System.currentTimeMillis() + 7L * 24 * 3600 * 1000);
                     diagnostic(context, track + " no motion artwork");
                     return;

@@ -17,5 +17,5 @@
     <string name="schema_cover_blur">Canvas blur behind cover or lyrics</string>
     <string name="schema_cover_dim">Canvas dimming behind cover or lyrics</string>
     <string name="schema_cache">Cached Canvas videos: %1$d</string>
-    <string name="schema_note">Experimental. Canvas is picked up when Spotify loads it, so you may need to open its Now Playing page first. Tracks without a Canvas keep the normal cover background. When Spotify provides them, up to three videos around the current track are kept. Turning HyperCanvas off clears its cache. The video stops when the screen goes off. Apple Music covers are looked up on its website by song name and downloaded, on mobile data too.</string>
+    <string name="schema_note">Experimental. Canvas is picked up when Spotify loads it, so you may need to open its Now Playing page first. Tracks without a Canvas keep the normal cover background. When Spotify provides them, up to three videos around the current track are kept. Turning HyperCanvas off clears its cache. The video stops when the screen goes off. Apple Music covers are downloaded from Apple, on mobile data too.</string>
 </resources>

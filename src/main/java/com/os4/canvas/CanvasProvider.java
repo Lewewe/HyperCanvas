@@ -147,9 +147,13 @@ public final class CanvasProvider extends ContentProvider {
         } else if ("apple".equals(method)) {
             if (!system) throw new SecurityException("Only System UI can ask for Apple Music artwork");
             String track = CanvasPolicy.track(arg);
-            if (enabled() && data != null && !track.isEmpty())
-                CanvasCache.fetchApple(getContext(), track, data.getString("title", ""), data.getString("artist", ""),
-                        data.getString("album", ""), data.getLong("duration"));
+            java.util.concurrent.Future<?> fetch = enabled() && data != null && !track.isEmpty()
+                    ? CanvasCache.fetchApple(getContext(), track, data.getString("videos", ""), data.getBoolean("tall")) : null;
+            // HyperOS freezes this process, sockets and all, seconds after its last call returns,
+            // so the call lasts as long as the download.
+            if (fetch != null) try {
+                fetch.get(90, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (Exception ignored) { }
         } else if ("heartbeat".equals(method)) {
             if (!spotify && !system) throw new SecurityException("Only hooked processes can report status");
             SharedPreferences.Editor editor = prefs.edit()

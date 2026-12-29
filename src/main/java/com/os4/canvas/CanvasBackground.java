@@ -98,7 +98,8 @@ final class CanvasBackground {
     }
     static void track(View value) { main.post(() -> clock = new WeakReference<>(value)); }
     private static final String APPLE_MUSIC = "com.apple.android.music";
-    private static volatile boolean spotifyAsCover, appleAsCover;
+    private static final String APPLE_VIDEOS = "com.apple.android.music.playback.metadata.ALBUM_EDITORIAL_VIDEOS";
+    private static volatile boolean spotifyAsCover, appleAsCover, hostFullCover;
     static void start(Context value) {
         if (context != null) return;
         context = value;
@@ -184,9 +185,11 @@ final class CanvasBackground {
                     }
                     MediaMetadata metadata = selected == null ? null : selected.getMetadata();
                     boolean apple = selected != null && APPLE_MUSIC.equals(selected.getPackageName());
+                    // Full screen wants Apple's tall video; in the square card, the square one.
+                    boolean tall = !appleAsCover || hostFullCover;
                     String identity = !apple ? identity(metadata) : metadata == null ? "" : CanvasPolicy.appleKey(
                             metadata.getString(MediaMetadata.METADATA_KEY_TITLE), metadata.getString(MediaMetadata.METADATA_KEY_ARTIST),
-                            metadata.getString(MediaMetadata.METADATA_KEY_ALBUM));
+                            metadata.getString(MediaMetadata.METADATA_KEY_ALBUM), tall);
                     // A seek can briefly omit metadata without changing the playing track.
                     final String track = identity.isEmpty() && selected != null && firstFrame
                             ? currentTrack : identity;
@@ -198,7 +201,6 @@ final class CanvasBackground {
                             file.write(marker);
                         } catch (Exception ignored) { }
                     }
-                    if (selected == null) holdProvider(false);
                     Bundle neighbors = new Bundle();
                     if (selected != null && !track.isEmpty()) {
                         java.util.List<MediaSession.QueueItem> queue = selected.getQueue();
@@ -210,15 +212,13 @@ final class CanvasBackground {
                                 break;
                             }
                         }
-                        holdProvider(true);
                         context.getContentResolver().call(CanvasProvider.URI, "window", track, neighbors);
-                        if (apple && metadata != null) {
+                        String videos = apple && metadata != null ? metadata.getString(APPLE_VIDEOS) : null;
+                        if (videos != null && !videos.isEmpty()) {
                             Bundle song = new Bundle();
-                            song.putString("title", metadata.getString(MediaMetadata.METADATA_KEY_TITLE));
-                            song.putString("artist", metadata.getString(MediaMetadata.METADATA_KEY_ARTIST));
-                            song.putString("album", metadata.getString(MediaMetadata.METADATA_KEY_ALBUM));
-                            song.putLong("duration", metadata.getLong(MediaMetadata.METADATA_KEY_DURATION));
-                            context.getContentResolver().call(CanvasProvider.URI, "apple", track, song);
+                            song.putString("videos", videos);
+                            song.putBoolean("tall", tall);
+                            fetchApple(track, song);
                         }
                     }
                     Bundle result = context.getContentResolver().call(CanvasProvider.URI, "query", track, null);
@@ -519,17 +519,18 @@ final class CanvasBackground {
     }
     /** The setting for the current track's player: show the video as HMC-E's big cover art, not behind it. */
     private static boolean asCover() { return CanvasPolicy.isApple(currentTrack) ? appleAsCover : spotifyAsCover; }
-    private static android.content.ContentProviderClient providerHold;
-    /**
-     * HyperOS cuts a background app's network. A provider client held from System UI keeps ours out
-     * of the background while music plays, long enough for a download to finish. Taken again each
-     * time, so a killed provider process is bound again.
-     */
-    private static void holdProvider(boolean on) {
-        android.content.ContentProviderClient next = on
-                ? context.getContentResolver().acquireUnstableContentProviderClient(CanvasProvider.URI) : null;
-        if (providerHold != null) providerHold.close();
-        providerHold = next;
+    private static final java.util.concurrent.atomic.AtomicBoolean fetchingApple = new java.util.concurrent.atomic.AtomicBoolean();
+    /** The provider answers when the download is done, so it is waited for off the tick thread. */
+    private static void fetchApple(String track, Bundle song) {
+        if (!fetchingApple.compareAndSet(false, true)) return;
+        new Thread(() -> {
+            try {
+                context.getContentResolver().call(CanvasProvider.URI, "apple", track, song);
+            } catch (RuntimeException ignored) {
+            } finally {
+                fetchingApple.set(false);
+            }
+        }, "canvas-apple").start();
     }
     private static void host(boolean ready, boolean temporary) { host(ready, temporary, false); }
     /** visibilityOnly: only asks whether to show, without telling the host anything new. */
@@ -554,6 +555,7 @@ final class CanvasBackground {
                     return;
                 }
                 large = result != null && result.getBoolean("canvasLarge");
+                if (result != null) hostFullCover = result.getBoolean("canvasFullCover");
                 bouncerVisible = result != null && result.getBoolean("canvasBouncer");
                 presentationVisible = result == null || result.getBoolean("canvasVisible", true);
                 if (layer != null) layer.setVisibility(presentationVisible && !onHome

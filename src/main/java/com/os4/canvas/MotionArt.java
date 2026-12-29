@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright (C) 2026 zyl6932 (HyperMusicCover, https://github.com/zyl6932/HyperMusicCover)
-// Adapted for HyperCanvas by Lewewe, 2026-12-30: own HTTP and logging, lookups one at a time.
+// Adapted for HyperCanvas by Lewewe, 2026-12-30: own HTTP and logging; links come from the
+// player instead of a web lookup.
 package com.os4.canvas;
 
 import android.media.MediaCodec;
@@ -8,7 +9,6 @@ import android.media.MediaExtractor;
 import android.media.MediaFormat;
 import android.media.MediaMuxer;
 
-import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
@@ -16,8 +16,8 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
+import java.net.URI;
 import java.net.URL;
-import java.net.URLEncoder;
 import java.nio.ByteBuffer;
 import java.text.Normalizer;
 import java.util.ArrayList;
@@ -26,25 +26,16 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Finds a track's Apple Music motion artwork and brings it home as a plain MP4.
+ * Brings Apple Music's motion artwork home as a plain MP4. The links come from the player's own
+ * media session, so nothing is searched for and no song is named to anyone.
  *
- * No account, no token: everything is read off the public web pages, the way a browser that is
- * not signed in sees them.
- *
- *   music.apple.com/{cc}/search?term=title artist   songs, each with its album's id
- *   music.apple.com/{cc}/album/{id}                 the track list with durations, and the album
- *                                                   header's motionDetailSquare HLS master
- *   master playlist -> an H.264 SDR variant, 1080 at most
+ *   ALBUM_EDITORIAL_VIDEOS          {"motionDetailTall": {"video": master}, "motionDetailSquare": ...}
+ *   master playlist -> an H.264 SDR variant
  *   media playlist  -> one fragmented MP4, addressed in byte ranges: init + fragments
  *   -> downloaded, then re-muxed into an ordinary MP4 whose clock starts at zero, so that
  *      MediaPlayer's loop lands back on the first frame
  *
- * The search page rather than the iTunes Search API: that one answers nothing at all for the CN
- * storefront (resultCount 0 for "Taylor Swift 1989", 2026-10-13), and CN is where the module's
- * users are. The pages are not a published API - their shape is read defensively and any
- * surprise is a miss, never a guess.
- *
- * Worker thread only. Everything here blocks.
+ * download() blocks: worker thread only.
  */
 final class MotionArt {
 
@@ -53,26 +44,8 @@ final class MotionArt {
 
     private static final String UA = "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 "
             + "(KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36";
-    /** Candidates whose album page is read, per storefront. Each one is a ~500KB page. */
-    private static final int MAX_CANDIDATES = 3;
-    private static final int MAX_SIDE = 1080;
+    private static final int SQUARE_SIDE = 1080, TALL_SIDE = 1440;
     private static final long MAX_BYTES = 40L * 1024 * 1024;
-    /** A track whose length is known has to land within this of the store's. */
-    private static final long DURATION_SLACK_MS = 3000L;
-
-    /** What a lookup came to. */
-    static final class Found {
-        final String albumId;
-        final String albumTitle;
-        /** The HLS master of the album's square motion artwork. */
-        final String master;
-
-        Found(String albumId, String albumTitle, String master) {
-            this.albumId = albumId;
-            this.albumTitle = albumTitle;
-            this.master = master;
-        }
-    }
 
     /** Thrown for a request that did not arrive - worth trying again later, unlike a miss. */
     static final class Transient extends Exception {
@@ -81,168 +54,30 @@ final class MotionArt {
         }
     }
 
-    // ================================================================ matching
+    // ================================================================ source
 
-    /**
-     * The album this track is on and its motion artwork, or null when the store has the track
-     * but no motion artwork for it, or does not have the track at all.
-     */
-    static Found find(String title, String artist, String album, long durationMs)
-            throws Transient {
-        String term = (title + " " + firstArtist(artist)).trim();
-        boolean anyAnswer = false;
-        java.util.LinkedHashSet<String> stores = new java.util.LinkedHashSet<>();
-        String local = java.util.Locale.getDefault().getCountry().toLowerCase(java.util.Locale.ROOT);
-        if (local.length() == 2) stores.add(local);
-        stores.add("us");
-        stores.add("cn");
-        for (String cc : stores) {
-            String page = fetch("https://music.apple.com/" + cc + "/search?term="
-                    + enc(term));
-            if (page == null) continue;
-            anyAnswer = true;
-            List<String[]> songs = songsOf(page, title, artist);
-            Found fallback = null;
-            for (int k = 0; k < songs.size() && k < MAX_CANDIDATES; k++) {
-                String[] s = songs.get(k);
-                String albumPage = fetch("https://music.apple.com/" + cc + "/album/" + s[1]);
-                if (albumPage == null) continue;
-                JSONArray sections = sections(albumPage);
-                if (sections == null) continue;
-                long storeMs = durationOf(sections, s[0]);
-                if (durationMs > 0 && storeMs > 0
-                        && Math.abs(storeMs - durationMs) > DURATION_SLACK_MS) {
-                    continue;
-                }
-                JSONObject header = header(sections);
-                String albumTitle = header == null ? "" : header.optString("title", "");
-                String master = header == null ? null : motionSquare(header);
-                boolean sameAlbum = !norm(album).isEmpty()
-                        && norm(stripEdition(albumTitle)).equals(norm(stripEdition(album)));
-                if (sameAlbum || norm(album).isEmpty()) {
-                    // The album the player names, or no name to go by: this is the one, motion
-                    // artwork or not. A different album's video is not taken in its place.
-                    return master == null ? null : new Found(s[1], albumTitle, master);
-                }
-                // Same title, same artist, same length, another album: a single, a deluxe
-                // edition, a compilation. Kept in case the player's album is not in this store
-                // at all - as when its name is in the other script.
-                if (fallback == null && master != null) {
-                    fallback = new Found(s[1], albumTitle, master);
-                }
-            }
-            if (fallback != null) {
-                return fallback;
-            }
-        }
-        if (!anyAnswer) throw new Transient("no storefront answered: " + lastFailure);
-        return null;
-    }
-
-    /** The search page's songs titled like this one, as {songId, albumId}, in its order. */
-    private static List<String[]> songsOf(String page, String title, String artist) {
-        List<String[]> out = new ArrayList<>();
-        JSONArray sections = sections(page);
-        if (sections == null) return out;
-        String want = norm(stripFeat(title));
-        String who = norm(firstArtist(artist));
-        for (int i = 0; i < sections.length(); i++) {
-            JSONObject sec = sections.optJSONObject(i);
-            if (sec == null) continue;
-            JSONArray items = sec.optJSONArray("items");
-            if (items == null) continue;
-            for (int k = 0; k < items.length(); k++) {
-                JSONObject it = items.optJSONObject(k);
-                if (it == null) continue;
-                JSONObject cd = it.optJSONObject("contentDescriptor");
-                if (cd == null || !"song".equals(cd.optString("kind"))) continue;
-                if (!want.equals(norm(stripFeat(it.optString("title", ""))))) continue;
-                String by = subtitleArtist(it);
-                // The artist as a loose check: the store may spell it in the other script.
-                if (!who.isEmpty() && !by.isEmpty() && !norm(by).contains(who)
-                        && !who.contains(norm(by))) {
-                    continue;
-                }
-                Matcher m = ALBUM_URL.matcher(cd.optString("url", ""));
-                if (!m.find()) continue;
-                String songId = m.group(2);
-                boolean dup = false;
-                for (String[] o : out) dup |= o[0].equals(songId);
-                if (!dup) out.add(new String[]{songId, m.group(1)});
-            }
-        }
-        return out;
-    }
-
-    private static final Pattern ALBUM_URL = Pattern.compile("/album/(?:[^/?]+/)?(\\d+)\\?i=(\\d+)");
-
-    private static String subtitleArtist(JSONObject it) {
-        JSONArray links = it.optJSONArray("subtitleLinks");
-        if (links != null && links.length() > 0) {
-            JSONObject l = links.optJSONObject(0);
-            if (l != null) return l.optString("title", "");
-        }
-        // The top result writes it as "歌曲 · 周杰伦".
-        String sub = it.optString("subtitle", "");
-        int dot = sub.indexOf('·');
-        return dot >= 0 ? sub.substring(dot + 1).trim() : "";
-    }
-
-    private static JSONArray sections(String page) {
-        int a = page.indexOf("id=\"serialized-server-data\">");
-        if (a < 0) return null;
-        a = page.indexOf('>', a) + 1;
-        int b = page.indexOf("</script>", a);
-        if (b < 0) return null;
+    /** The wanted shape's master playlist, the other shape's if that one is missing, else null. */
+    static String video(String json, boolean tall) {
         try {
-            JSONObject root = new JSONObject(page.substring(a, b));
-            return root.getJSONArray("data").getJSONObject(0).getJSONObject("data")
-                    .getJSONArray("sections");
-        } catch (Throwable t) {
-            return null;
-        }
-    }
-
-    private static JSONObject section(JSONArray sections, String prefix) {
-        for (int i = 0; i < sections.length(); i++) {
-            JSONObject s = sections.optJSONObject(i);
-            if (s != null && s.optString("id").startsWith(prefix)) return s;
-        }
+            JSONObject all = new JSONObject(json);
+            for (String shape : tall ? new String[]{"motionDetailTall", "motionDetailSquare"}
+                    : new String[]{"motionDetailSquare", "motionDetailTall"}) {
+                JSONObject one = all.optJSONObject(shape);
+                String url = one == null ? "" : one.optString("video", "");
+                if (fromApple(url)) return url;
+            }
+        } catch (org.json.JSONException ignored) { }
         return null;
     }
 
-    /** The album header - its own section, never a related album further down the page. */
-    private static JSONObject header(JSONArray sections) {
-        JSONObject s = section(sections, "album-detail-header");
-        JSONArray items = s == null ? null : s.optJSONArray("items");
-        return items == null ? null : items.optJSONObject(0);
-    }
-
-    private static String motionSquare(JSONObject header) {
-        JSONObject va = header.optJSONObject("videoArtwork");
-        JSONObject dict = va == null ? null : va.optJSONObject("dictionary");
-        JSONObject sq = dict == null ? null : dict.optJSONObject("motionDetailSquare");
-        String url = sq == null ? null : sq.optString("video", null);
-        return url != null && url.startsWith("https://") ? url : null;
-    }
-
-    /** The store's length of one song on the album, 0 when it is not listed. */
-    private static long durationOf(JSONArray sections, String songId) {
-        for (int i = 0; i < sections.length(); i++) {
-            JSONObject s = sections.optJSONObject(i);
-            if (s == null || !s.optString("id").startsWith("track-list")) continue;
-            JSONArray items = s.optJSONArray("items");
-            if (items == null) continue;
-            for (int k = 0; k < items.length(); k++) {
-                JSONObject it = items.optJSONObject(k);
-                JSONObject cd = it == null ? null : it.optJSONObject("contentDescriptor");
-                JSONObject ids = cd == null ? null : cd.optJSONObject("identifiers");
-                if (ids != null && songId.equals(ids.optString("storeAdamID"))) {
-                    return it.optLong("duration", 0L);
-                }
-            }
+    /** The links are another app's data: only Apple's own servers, over https, are asked. */
+    static boolean fromApple(String url) {
+        try {
+            URI uri = URI.create(url);
+            return "https".equals(uri.getScheme()) && uri.getHost() != null && uri.getHost().endsWith(".apple.com");
+        } catch (IllegalArgumentException e) {
+            return false;
         }
-        return 0L;
     }
 
     // ================================================================ text
@@ -260,29 +95,11 @@ final class MotionArt {
         return b.toString();
     }
 
-    /** "Song (feat. X)" and "Song [with X]" are the song; a version mark is not cut. */
-    private static String stripFeat(String s) {
-        return s == null ? "" : s.replaceAll("(?i)\\s*[(\\[（【](feat\\.?|ft\\.|with)\\s[^)\\]）】]*[)\\]）】]", "");
-    }
-
-    /** The store's " - Single" / " - EP" suffix, which the players do not write. */
-    private static String stripEdition(String s) {
-        return s == null ? "" : s.replaceAll("(?i)\\s+-\\s+(single|ep)$", "");
-    }
-
     /** The first of several credited artists, which is what the store searches well on. */
     static String firstArtist(String s) {
         if (s == null) return "";
         String[] parts = s.split("\\s*(/|、|,|，|&| feat\\.? | ft\\. | x )\\s*");
         return parts.length == 0 ? s.trim() : parts[0].trim();
-    }
-
-    private static String enc(String s) {
-        try {
-            return URLEncoder.encode(s, "UTF-8").replace("+", "%20");
-        } catch (Throwable t) {
-            return s;
-        }
     }
 
     // ================================================================ network
@@ -293,6 +110,7 @@ final class MotionArt {
     private static String fetch(String url) {
         HttpURLConnection c = null;
         try {
+            if (!fromApple(url)) return null;
             c = (HttpURLConnection) new URL(url).openConnection();
             c.setConnectTimeout(6000);
             c.setReadTimeout(10000);
@@ -322,10 +140,10 @@ final class MotionArt {
      * The motion artwork into `out` as a plain MP4. False for a variant this cannot use; a
      * Transient for a network that failed on the way.
      */
-    static boolean download(String master, File out) throws Transient {
+    static boolean download(String master, File out, boolean tall) throws Transient {
         String m3u = fetch(master);
-        if (m3u == null) throw new Transient("master");
-        String variant = pickVariant(master, m3u);
+        if (m3u == null) throw new Transient("master: " + lastFailure);
+        String variant = pickVariant(master, m3u, tall ? TALL_SIDE : SQUARE_SIDE);
         if (variant == null) {
             return false;
         }
@@ -368,10 +186,10 @@ final class MotionArt {
     }
 
     /**
-     * The H.264 SDR stream at the largest size up to MAX_SIDE, the leanest of those at that
+     * The H.264 SDR stream at the largest size up to maxSide, the leanest of those at that
      * size. Apple lists several bitrates per size; the card is not 1080 wide anyway.
      */
-    private static String pickVariant(String base, String m3u) {
+    private static String pickVariant(String base, String m3u, int maxSide) {
         String best = null;
         int bestSide = 0;
         long bestBw = Long.MAX_VALUE;
@@ -391,7 +209,7 @@ final class MotionArt {
             if (wh.length != 2) continue;
             int w = (int) parseLong(wh[0]), h = (int) parseLong(wh[1]);
             int side = Math.max(w, h);
-            if (side > MAX_SIDE || w <= 0 || h <= 0) continue;
+            if (side > maxSide || w <= 0 || h <= 0) continue;
             if (side > bestSide || (side == bestSide && bw < bestBw)) {
                 best = resolve(base, lines[i + 1].trim());
                 bestSide = side;
@@ -446,6 +264,7 @@ final class MotionArt {
         if (to - from > budget) throw new java.io.IOException("over " + MAX_BYTES + " bytes");
         HttpURLConnection c = null;
         try {
+            if (!fromApple(uri)) throw new java.io.IOException("not an Apple server");
             c = (HttpURLConnection) new URL(uri).openConnection();
             c.setConnectTimeout(6000);
             c.setReadTimeout(10000);
