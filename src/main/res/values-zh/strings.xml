@@ -21,7 +21,8 @@
     <string name="schema_cache">已缓存的 Canvas 视频：%1$d</string>
     <string name="schema_spotify_hook">Spotify Canvas 模块</string>
     <string name="schema_spotify_unhooked">尚未授权。点按后在 LSPosed 中批准 Spotify。</string>
-    <string name="schema_spotify_hooked">已授权。点按重启 Spotify。</string>
+    <string name="schema_spotify_hooked">已授权。点按重启 Spotify，然后打开它。</string>
+    <string name="schema_spotify_running">已在 Spotify 中运行。</string>
     <string name="schema_update_host">更新 HMC-E 后可使用 Apple Music 动态封面和大专辑封面样式。</string>
     <string name="schema_note">实验性功能。Spotify 加载 Canvas 时才会收集数据，可能需要先打开正在播放页面。没有可用 Canvas 的歌曲仍使用原有封面背景，最多缓存最近的 10 个视频（不超过 200 MB），Canvas 仅使用 Spotify 已提供的内容。关闭 HyperCanvas 后清空缓存，屏幕关闭后停止播放视频。Apple Music 动态封面从 Apple 下载，使用移动数据时也一样。</string>
 </resources>

@@ -21,7 +21,8 @@
     <string name="schema_cache">Số video Canvas đã lưu trong bộ nhớ đệm: %1$d</string>
     <string name="schema_spotify_hook">Hook Spotify Canvas</string>
     <string name="schema_spotify_unhooked">Chưa được cấp. Bấm rồi duyệt Spotify trong LSPosed.</string>
-    <string name="schema_spotify_hooked">Đã được cấp. Bấm để khởi động lại Spotify.</string>
+    <string name="schema_spotify_hooked">Đã được cấp. Bấm để khởi động lại Spotify rồi mở lại.</string>
+    <string name="schema_spotify_running">Đang chạy trong Spotify.</string>
     <string name="schema_update_host">Cập nhật HMC-E để dùng bìa động Apple Music và kiểu ảnh bìa lớn.</string>
     <string name="schema_note">Đây là tính năng thử nghiệm. HyperCanvas chỉ nhận được video khi Spotify tải Canvas, nên có thể cần mở màn hình Đang phát của Spotify trước. Bài hát không có Canvas vẫn dùng nền ảnh bìa thông thường. Giữ lại tối đa 10 video gần đây (không quá 200 MB). Khi tắt HyperCanvas, bộ nhớ đệm sẽ được xóa. Video ngừng phát khi tắt màn hình. Ảnh bìa động của Apple Music được tải từ Apple, kể cả khi dùng dữ liệu di động.</string>
 </resources>

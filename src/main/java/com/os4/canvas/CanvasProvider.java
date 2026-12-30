@@ -68,6 +68,13 @@ public final class CanvasProvider extends ContentProvider {
         if ("await".equals(method)) CanvasCache.await();
         return out;
     }
+    private boolean spotifyLoaded() {
+        return prefs.getLong("spotifyVersion", -1L) == BuildConfig.VERSION_CODE;
+    }
+    private int videos() {
+        File[] videos = new File(getContext().getCacheDir(), "canvas-videos").listFiles((dir, name) -> name.endsWith(".mp4"));
+        return videos == null ? 0 : videos.length;
+    }
     private synchronized Bundle handle(String method, String arg, Bundle data) {
         boolean own = Binder.getCallingUid() == android.os.Process.myUid();
         boolean host = host(), spotify = caller("com.spotify.music"), system = caller("com.android.systemui");
@@ -75,9 +82,8 @@ public final class CanvasProvider extends ContentProvider {
         Bundle out = new Bundle();
         if ("schema".equals(method)) {
             if (!host && !own) throw new SecurityException("Only the host can read the settings page");
-            File[] videos = new File(getContext().getCacheDir(), "canvas-videos").listFiles((dir, name) -> name.endsWith(".mp4"));
             return Schema.build(getContext(), data == null ? null : data.getString("locale"),
-                    data != null && data.getBoolean("dark"), videos == null ? 0 : videos.length);
+                    data != null && data.getBoolean("dark"), spotifyLoaded(), videos());
         } else if ("requestScopes".equals(method)) {
             if (!host && !own) throw new SecurityException("Only the host can request scope approval");
             ScopeRequester.request();
@@ -167,6 +173,8 @@ public final class CanvasProvider extends ContentProvider {
             if (!spotify && !system) throw new SecurityException("Only hooked processes can report status");
             SharedPreferences.Editor editor = prefs.edit()
                     .putLong(spotify ? "spotifySeen" : "systemSeen", System.currentTimeMillis());
+            // Every Spotify started from now on loads this build; one still running an older one does not.
+            if (spotify && data != null) editor.putLong("spotifyVersion", data.getLong("loadedVersion", -1L));
             if (data != null && CanvasSetupPolicy.accepts(prefs.getLong("setupGeneration", 0L),
                     data.getLong("setupGeneration", -1L), data.getLong("loadedVersion", -1L), BuildConfig.VERSION_CODE)) {
                 editor.putBoolean(spotify ? "setupSpotify" : "setupSystem", true);
@@ -202,7 +210,11 @@ public final class CanvasProvider extends ContentProvider {
             out.putInt("setupProtocol", 1);
             out.putBoolean("frameworkConnected", ScopeRequester.connected());
             out.putBoolean("scopesGranted", scopesGranted);
-            out.putBoolean("spotifyScoped", ScopeRequester.spotifyScoped());
+            boolean spotifyScoped = ScopeRequester.spotifyScoped();
+            if (ScopeRequester.connected() && !spotifyScoped) prefs.edit().remove("spotifyVersion").apply();
+            out.putBoolean("spotifyScoped", spotifyScoped);
+            // HMC-E asks for the settings page again when this changes: everything its views show.
+            out.putString("viewState", spotifyScoped + "/" + spotifyLoaded() + "/" + videos());
             out.putBoolean("setupReady", scopesGranted && systemLoaded && prefs.getInt("setupVersion", 0) == BuildConfig.VERSION_CODE);
             out.putLong("setupStartedAt", prefs.getLong("setupStartedAt", 0L));
             out.putString("scopeState", ScopeRequester.state());

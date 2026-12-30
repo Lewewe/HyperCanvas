@@ -33,7 +33,7 @@ final class Schema {
         }
     }
 
-    static Bundle build(Context context, String localeTag, boolean dark, int cached) {
+    static Bundle build(Context context, String localeTag, boolean dark, boolean spotifyLoaded, int cached) {
         Context c = context;
         if (localeTag != null) {
             Configuration config = new Configuration(context.getResources().getConfiguration());
@@ -56,7 +56,7 @@ final class Schema {
         boolean card = hostHas(context, "hypercanvas.spotifyCard") && installed(context, "com.spotify.music");
         if (hostPlaysVideos(context)) {
             if (card)
-                groups.add(group("Spotify", spotifyCard(c, dark, cached)));
+                groups.add(group("Spotify", spotifyCard(c, dark, spotifyLoaded, cached)));
             groups.add(group("Spotify", style(c, "styleSpotify")));
             groups.add(group("Apple Music", style(c, "styleApple")));
         } else {
@@ -78,21 +78,25 @@ final class Schema {
     }
 
     /**
-     * Canvas comes from a hook inside Spotify: the card asks for its scope, then restarts it. Drawn
+     * Canvas comes from a hook inside Spotify: the card asks for its scope, restarts Spotify until
+     * the hook has loaded there, and then only reports. Drawn
      * here, so its look can change without a new HMC-E; [dark] is HMC-E's theme, not the system's.
      */
-    private static Bundle spotifyCard(Context c, boolean dark, int cached) {
+    private static Bundle spotifyCard(Context c, boolean dark, boolean loaded, int cached) {
         boolean scoped = ScopeRequester.spotifyScoped();
         RemoteViews card = new RemoteViews(BuildConfig.APPLICATION_ID, R.layout.card_state);
         card.setTextViewText(R.id.title, c.getString(R.string.schema_spotify_hook));
-        card.setTextViewText(R.id.summary, c.getString(scoped ? R.string.schema_spotify_hooked : R.string.schema_spotify_unhooked)
+        card.setTextViewText(R.id.summary, c.getString(!scoped ? R.string.schema_spotify_unhooked
+                : loaded ? R.string.schema_spotify_running : R.string.schema_spotify_hooked)
                 + "\n" + c.getString(R.string.schema_cache, cached));
         card.setTextColor(R.id.title, dark ? 0xFFF2F2F2 : 0xFF000000);
         card.setTextColor(R.id.summary, dark ? 0xB3FFFFFF : 0x99000000);
-        card.setImageViewResource(R.id.icon, scoped ? R.drawable.ic_state_ok : R.drawable.ic_state_off);
+        card.setImageViewResource(R.id.icon, scoped && loaded ? R.drawable.ic_state_ok : R.drawable.ic_state_off);
+        // Amber between the two: allowed, not yet loaded.
+        if (scoped && !loaded) card.setInt(R.id.icon, "setColorFilter", 0xFFE0A100);
         Bundle b = item(c, "view", null, 0, 0);
         b.putParcelable("views", card);
-        b.putString("method", scoped ? "restartSpotify" : "requestSpotify");
+        if (!scoped || !loaded) b.putString("method", scoped ? "restartSpotify" : "requestSpotify");
         return b;
     }
 
