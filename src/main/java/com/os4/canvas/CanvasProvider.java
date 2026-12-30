@@ -75,7 +75,9 @@ public final class CanvasProvider extends ContentProvider {
         Bundle out = new Bundle();
         if ("schema".equals(method)) {
             if (!host && !own) throw new SecurityException("Only the host can read the settings page");
-            return Schema.build(getContext(), data == null ? null : data.getString("locale"));
+            File[] videos = new File(getContext().getCacheDir(), "canvas-videos").listFiles((dir, name) -> name.endsWith(".mp4"));
+            return Schema.build(getContext(), data == null ? null : data.getString("locale"),
+                    data != null && data.getBoolean("dark"), videos == null ? 0 : videos.length);
         } else if ("requestScopes".equals(method)) {
             if (!host && !own) throw new SecurityException("Only the host can request scope approval");
             ScopeRequester.request();

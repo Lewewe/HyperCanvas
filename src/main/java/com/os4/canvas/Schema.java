@@ -5,6 +5,7 @@ package com.os4.canvas;
 import android.content.Context;
 import android.content.res.Configuration;
 import android.os.Bundle;
+import android.widget.RemoteViews;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Locale;
@@ -32,7 +33,7 @@ final class Schema {
         }
     }
 
-    static Bundle build(Context context, String localeTag) {
+    static Bundle build(Context context, String localeTag, boolean dark, int cached) {
         Context c = context;
         if (localeTag != null) {
             Configuration config = new Configuration(context.getResources().getConfiguration());
@@ -55,7 +56,7 @@ final class Schema {
         boolean card = hostHas(context, "hypercanvas.spotifyCard") && installed(context, "com.spotify.music");
         if (hostPlaysVideos(context)) {
             if (card)
-                groups.add(group("Spotify", spotifyCard(c)));
+                groups.add(group("Spotify", spotifyCard(c, dark, cached)));
             groups.add(group("Spotify", style(c, "styleSpotify")));
             groups.add(group("Apple Music", style(c, "styleApple")));
         } else {
@@ -76,16 +77,22 @@ final class Schema {
         return out;
     }
 
-    /** Canvas comes from a hook inside Spotify: the row asks for its scope, then restarts it. */
-    private static Bundle spotifyCard(Context c) {
+    /**
+     * Canvas comes from a hook inside Spotify: the card asks for its scope, then restarts it. Drawn
+     * here, so its look can change without a new HMC-E; [dark] is HMC-E's theme, not the system's.
+     */
+    private static Bundle spotifyCard(Context c, boolean dark, int cached) {
         boolean scoped = ScopeRequester.spotifyScoped();
-        Bundle b = item(c, "action", null, R.string.schema_spotify_hook,
-            scoped ? R.string.schema_spotify_hooked : R.string.schema_spotify_unhooked);
+        RemoteViews card = new RemoteViews(BuildConfig.APPLICATION_ID, R.layout.card_state);
+        card.setTextViewText(R.id.title, c.getString(R.string.schema_spotify_hook));
+        card.setTextViewText(R.id.summary, c.getString(scoped ? R.string.schema_spotify_hooked : R.string.schema_spotify_unhooked)
+                + "\n" + c.getString(R.string.schema_cache, cached));
+        card.setTextColor(R.id.title, dark ? 0xFFF2F2F2 : 0xFF000000);
+        card.setTextColor(R.id.summary, dark ? 0xB3FFFFFF : 0x99000000);
+        card.setImageViewResource(R.id.icon, scoped ? R.drawable.ic_state_ok : R.drawable.ic_state_off);
+        Bundle b = item(c, "view", null, 0, 0);
+        b.putParcelable("views", card);
         b.putString("method", scoped ? "restartSpotify" : "requestSpotify");
-        b.putBoolean("ok", scoped);
-        // The cache count goes on the same card, filled in from the state as it changes.
-        b.putString("key", "count");
-        b.putString("text", c.getString(R.string.schema_cache));
         return b;
     }
 
