@@ -33,7 +33,7 @@ final class Schema {
         }
     }
 
-    static Bundle build(Context context, String localeTag, boolean dark, boolean spotifyLoaded, int cached) {
+    static Bundle build(Context context, String localeTag, boolean dark, boolean spotifyLoaded, int cached, int appleCached) {
         Context c = context;
         if (localeTag != null) {
             Configuration config = new Configuration(context.getResources().getConfiguration());
@@ -53,11 +53,14 @@ final class Schema {
         note.putString("text", c.getString(R.string.schema_note));
         ArrayList<Bundle> groups = new ArrayList<>();
         groups.add(group(null, enabled));
-        boolean card = hostHas(context, "hypercanvas.spotifyCard") && installed(context, "com.spotify.music");
+        boolean views = hostHas(context, "hypercanvas.spotifyCard");
+        boolean card = views && installed(context, "com.spotify.music");
         if (hostPlaysVideos(context)) {
             if (card)
                 groups.add(group("Spotify", spotifyCard(c, dark, spotifyLoaded, cached)));
             groups.add(group("Spotify", style(c, "styleSpotify")));
+            if (views && installed(context, "com.apple.android.music"))
+                groups.add(group("Apple Music", appleCard(c, dark, appleCached)));
             groups.add(group("Apple Music", style(c, "styleApple")));
         } else {
             Bundle update = item(c, "text", null, 0, 0);
@@ -70,7 +73,8 @@ final class Schema {
         groups.add(group(null, slider(c, "dim", R.string.schema_dim, 80, 35, "%"),
             slider(c, "blur", R.string.schema_cover_blur, 40, 18, ""),
             slider(c, "coverDim", R.string.schema_cover_dim, 80, 45, "%")));
-        if (!card) groups.add(group(null, cache));
+        // The cards carry their own counts.
+        if (!card && !(views && installed(context, "com.apple.android.music"))) groups.add(group(null, cache));
         groups.add(group(null, note));
         Bundle out = new Bundle();
         out.putParcelableArrayList("groups", groups);
@@ -97,6 +101,21 @@ final class Schema {
         Bundle b = item(c, "view", null, 0, 0);
         b.putParcelable("views", card);
         if (!scoped || !loaded) b.putString("method", scoped ? "restartSpotify" : "requestSpotify");
+        return b;
+    }
+
+    /** Apple's covers need no hook, so this only reports; in Apple Music's red. */
+    private static Bundle appleCard(Context c, boolean dark, int cached) {
+        RemoteViews card = new RemoteViews(BuildConfig.APPLICATION_ID, R.layout.card_state);
+        card.setTextViewText(R.id.title, "Apple Music");
+        card.setTextViewText(R.id.summary, c.getString(R.string.schema_apple_summary)
+                + "\n" + c.getString(R.string.schema_cache_apple, cached));
+        card.setTextColor(R.id.title, dark ? 0xFFF2F2F2 : 0xFF000000);
+        card.setTextColor(R.id.summary, dark ? 0xB3FFFFFF : 0x99000000);
+        card.setImageViewResource(R.id.icon, R.drawable.ic_state_apple);
+        card.setInt(R.id.card, "setBackgroundColor", 0x40FA2D48);
+        Bundle b = item(c, "view", null, 0, 0);
+        b.putParcelable("views", card);
         return b;
     }
 
