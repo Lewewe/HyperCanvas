@@ -52,8 +52,9 @@ final class Schema {
         note.putString("text", c.getString(R.string.schema_note));
         ArrayList<Bundle> groups = new ArrayList<>();
         groups.add(group(null, enabled));
+        boolean card = hostHas(context, "hypercanvas.spotifyCard") && installed(context, "com.spotify.music");
         if (hostPlaysVideos(context)) {
-            if (hostHas(context, "hypercanvas.spotifyCard") && installed(context, "com.spotify.music"))
+            if (card)
                 groups.add(group("Spotify", spotifyCard(c)));
             groups.add(group("Spotify", style(c, "styleSpotify")));
             groups.add(group("Apple Music", style(c, "styleApple")));
@@ -68,7 +69,7 @@ final class Schema {
         groups.add(group(null, slider(c, "dim", R.string.schema_dim, 80, 35, "%"),
             slider(c, "blur", R.string.schema_cover_blur, 40, 18, ""),
             slider(c, "coverDim", R.string.schema_cover_dim, 80, 45, "%")));
-        groups.add(group(null, cache));
+        if (!card) groups.add(group(null, cache));
         groups.add(group(null, note));
         Bundle out = new Bundle();
         out.putParcelableArrayList("groups", groups);
@@ -81,6 +82,10 @@ final class Schema {
         Bundle b = item(c, "action", null, R.string.schema_spotify_hook,
             scoped ? R.string.schema_spotify_hooked : R.string.schema_spotify_unhooked);
         b.putString("method", scoped ? "restartSpotify" : "requestSpotify");
+        b.putBoolean("ok", scoped);
+        // The cache count goes on the same card, filled in from the state as it changes.
+        b.putString("key", "count");
+        b.putString("text", c.getString(R.string.schema_cache));
         return b;
     }
 
