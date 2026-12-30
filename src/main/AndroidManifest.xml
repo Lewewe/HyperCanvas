@@ -11,6 +11,8 @@
     </queries>
     <application android:name=".CanvasApplication" android:label="HyperCanvas" android:icon="@mipmap/ic_launcher" android:description="@string/module_description"
         android:allowBackup="false" android:usesCleartextTraffic="false">
+        <!-- HMC-E labels the extension with this: alpha, beta or stable. -->
+        <meta-data android:name="hmce_stage" android:value="beta" />
         <activity android:name=".ActivationActivity" android:exported="true"
             android:excludeFromRecents="true" android:theme="@android:style/Theme.NoDisplay" />
         <receiver android:name=".BridgeReceiver" android:exported="true" />
