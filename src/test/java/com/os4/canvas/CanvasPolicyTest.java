@@ -68,6 +68,16 @@ public class CanvasPolicyTest {
         assertEquals("", CanvasPolicy.track(null));
         assertEquals("", CanvasPolicy.track("short"));
     }
+    /** Stands in for Spotify's message, whose field names change with each version. */
+    static final class Message {
+        String b = "id", c, f = "spotify:track:38mQTWDoefx54IS4cjuh3l", x = "spotify:canvas:abc";
+        Message(String url) { c = url; }
+    }
+    @Test public void canvasIsReadByContentNotByFieldName() throws Exception {
+        String url = "https://canvaz.scdn.co/upload/a.cnvs.mp4";
+        assertArrayEquals(new String[]{"spotify:track:38mQTWDoefx54IS4cjuh3l", url}, CanvasPolicy.canvas(new Message(url)));
+        assertNull(CanvasPolicy.canvas(new Message("https://canvaz.scdn.co/upload/a.jpg")));
+    }
     @Test public void onlyTrustedHttpsMediaIsAccepted() {
         assertTrue(CanvasPolicy.video("https://canvaz.scdn.co/video.mp4"));
         assertTrue(CanvasPolicy.video("https://canvas.spotifycdn.com/video.mp4?token=test"));

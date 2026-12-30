@@ -65,4 +65,18 @@ final class CanvasPolicy {
                     || host.equals("spotifycdn.com") || host.endsWith(".spotifycdn.com");
         } catch (Exception ignored) { return false; }
     }
+    /** {track, video URL} out of a Canvas message whose field names are unknown, or null. */
+    static String[] canvas(Object message) throws IllegalAccessException {
+        String track = "", url = null;
+        for (java.lang.reflect.Field field : message.getClass().getDeclaredFields()) {
+            if (field.getType() != String.class || java.lang.reflect.Modifier.isStatic(field.getModifiers())) continue;
+            field.setAccessible(true);
+            String value = (String) field.get(message);
+            if (value == null) continue;
+            if (value.startsWith("spotify:track:")) track = track(value);
+            // A still-picture Canvas sits on the same CDN.
+            else if (video(value) && value.contains(".mp4")) url = value;
+        }
+        return track.isEmpty() || url == null ? null : new String[]{track, url};
+    }
 }

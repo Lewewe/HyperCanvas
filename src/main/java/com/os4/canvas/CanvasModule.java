@@ -15,7 +15,7 @@ public final class CanvasModule extends XposedModule {
     private Context context;
     private volatile boolean suspended;
     private String processPackage;
-    private int metadataSamples, bridgeRetries;
+    private int metadataSamples, parsedSamples, bridgeRetries;
     private String playingTrack = "", previousTrack = "";
     private final java.util.LinkedHashMap<String, String> candidates = new java.util.LinkedHashMap<>();
     private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor(r -> new Thread(r, "MCCanvasBridge"));
@@ -190,49 +190,27 @@ public final class CanvasModule extends XposedModule {
                 return result;
             });
         }
+        // Spotify obfuscates this message's getters and fields anew in each version, so only its class
+        // name and protobuf's parseFrom are relied on; the values are told apart by what they look like.
         Class<?> canvas = Class.forName("com.spotify.extendedmetadata.extensions.canvasimpl.proto.EntityCanvazResponse$Canvaz", false, loader);
-        Field entity = canvas.getDeclaredField("entityUri_"), type = canvas.getDeclaredField("type_");
-        entity.setAccessible(true); type.setAccessible(true);
-        hook(canvas.getDeclaredMethod("getUrl")).intercept(chain -> {
-            Object result = chain.proceed();
-            if (suspended) return result;
-            try {
-                Object owner = chain.getThisObject();
-                String track = CanvasPolicy.track((String) entity.get(owner));
-                int kind = type.getInt(owner);
-                if (metadataSamples++ < 8) trace("Canvas getter: kind=" + kind + ", track=" + track
-                        + ", validVideo=" + (result instanceof String && CanvasPolicy.video((String) result))
-                        + ", context=" + (context != null));
-                if (context != null && kind >= 1 && kind <= 3 && !track.isEmpty() && result instanceof String && CanvasPolicy.video((String) result)) {
-                    String url = (String) result;
-                    worker.execute(() -> publish(track, url));
-                }
-            } catch (Throwable t) { Log.w("MCCanvas", "Canvas metadata could not be read", t); }
-            return result;
-        });
-        // This model is also constructed from Spotify's own persisted metadata cache.
-        try {
-            Class<?> model = Class.forName("p.p7c", false, loader);
-            for (Constructor<?> constructor : model.getDeclaredConstructors()) {
-                if (constructor.getParameterCount() != 12) continue;
-                hook(constructor).intercept(chain -> {
-                    Object result = chain.proceed();
-                    if (suspended) return result;
-                    Object rawTrack = chain.getArg(4), rawUrl = chain.getArg(1);
-                    if (rawTrack instanceof String && rawUrl instanceof String) {
-                        String track = CanvasPolicy.track((String) rawTrack), url = (String) rawUrl;
-                        if (context != null && !track.isEmpty() && CanvasPolicy.video(url)) {
-                            trace("Canvas model received for " + track);
-                            worker.execute(() -> publish(track, url));
-                        }
-                    }
-                    return result;
-                });
-            }
-            Class<?> parser = Class.forName("p.b63", false, loader);
-            deoptimize(parser.getDeclaredMethod("a", byte[].class));
-        } catch (Throwable t) { trace("Spotify cached-model adapter unavailable: " + t.getClass().getSimpleName()); }
+        for (Method parse : canvas.getSuperclass().getDeclaredMethods()) {
+            if (!parse.getName().equals("parseFrom") || !Modifier.isStatic(parse.getModifiers())) continue;
+            hook(parse).intercept(chain -> {
+                Object result = chain.proceed();
+                if (suspended || context == null) return result;
+                try {
+                    if (canvas.isInstance(result)) offer(result);
+                } catch (Throwable t) { Log.w("MCCanvas", "Canvas metadata could not be read", t); }
+                return result;
+            });
+        }
         trace("Spotify Canvas hook installed");
+    }
+    private void offer(Object message) throws IllegalAccessException {
+        String[] found = CanvasPolicy.canvas(message);
+        if (found == null) return;
+        if (parsedSamples++ < 8) trace("Parsed Canvas received for " + found[0]);
+        worker.execute(() -> publish(found[0], found[1]));
     }
     private void publish(String track, String url) {
         if (suspended) return;
