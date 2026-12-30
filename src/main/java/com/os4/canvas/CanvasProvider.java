@@ -71,10 +71,10 @@ public final class CanvasProvider extends ContentProvider {
     private boolean spotifyLoaded() {
         return prefs.getLong("spotifyVersion", -1L) == BuildConfig.VERSION_CODE;
     }
-    /** Cached videos of one player: an Apple cover's made-up id is far longer than Spotify's 22. */
+    /** Cached videos of one player: an Apple cover's made-up id is "AM" and 20 hex digits. */
     private int videos(boolean apple) {
         File[] videos = new File(getContext().getCacheDir(), "canvas-videos").listFiles((dir, name) ->
-                name.endsWith(".mp4") && (name.startsWith("AM") && name.length() > 30) == apple);
+                name.endsWith(".mp4") && name.matches("AM[0-9a-f]{20}\\.mp4") == apple);
         return videos == null ? 0 : videos.length;
     }
     private synchronized Bundle handle(String method, String arg, Bundle data) {
