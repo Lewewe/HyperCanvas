@@ -17,6 +17,9 @@
     <string name="schema_cover_blur">Canvas blur behind cover or lyrics</string>
     <string name="schema_cover_dim">Canvas dimming behind cover or lyrics</string>
     <string name="schema_cache">Cached Canvas videos: %1$d</string>
+    <string name="schema_spotify_hook">Spotify Canvas hook</string>
+    <string name="schema_spotify_unhooked">Not allowed yet. Tap, then approve Spotify in LSPosed.</string>
+    <string name="schema_spotify_hooked">Allowed. Tap to restart Spotify.</string>
     <string name="schema_update_host">Update HMC-E for Apple Music animated covers and the big cover art style.</string>
     <string name="schema_note">Experimental. Canvas is picked up when Spotify loads it, so you may need to open its Now Playing page first. Tracks without a Canvas keep the normal cover background. Up to 10 recent videos (200 MB at most) are kept. Turning HyperCanvas off clears its cache. The video stops when the screen goes off. Apple Music covers are downloaded from Apple, on mobile data too.</string>
 </resources>

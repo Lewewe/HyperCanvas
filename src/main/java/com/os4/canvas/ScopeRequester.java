@@ -9,11 +9,13 @@ import java.util.*;
 /** Scope approval belongs to LSPosed, never to the host app or a database edit. */
 final class ScopeRequester {
     private static volatile XposedService service;
+    private static Context app;
     private static volatile boolean pending;
     private static volatile boolean requested;
     private static volatile long requestedAt;
     private static volatile String status = "enable-module";
     static void init(Context context) {
+        app = context;
         XposedServiceHelper.registerListener(new XposedServiceHelper.OnServiceListener() {
             @Override public void onServiceBind(XposedService value) {
                 service = value;
@@ -30,7 +32,7 @@ final class ScopeRequester {
         if (current == null) { status = "enable-module"; return; }
         if (pending && SystemClock.elapsedRealtime() - requestedAt < 60000L) return;
         try {
-            List<String> missing = new ArrayList<>(Arrays.asList("com.spotify.music", "com.android.systemui"));
+            List<String> missing = new ArrayList<>(required());
             missing.removeAll(current.getScope());
             if (missing.isEmpty()) { pending = false; status = "ready"; return; }
             pending = true; requestedAt = SystemClock.elapsedRealtime(); status = "awaiting-approval";
@@ -44,8 +46,29 @@ final class ScopeRequester {
     static boolean granted() {
         XposedService current = service;
         if (current == null) return false;
-        try { return current.getScope().containsAll(Arrays.asList("com.spotify.music", "com.android.systemui")); }
+        try { return current.getScope().containsAll(required()); }
         catch (Throwable ignored) { return false; }
+    }
+    /** An HMC-E with no Spotify card on the settings page has nowhere else to ask for Spotify. */
+    private static List<String> required() {
+        return Schema.hostHas(app, "hypercanvas.spotifyCard") ? Collections.singletonList("com.android.systemui")
+                : Arrays.asList("com.spotify.music", "com.android.systemui");
+    }
+    static boolean spotifyScoped() {
+        XposedService current = service;
+        try { return current != null && current.getScope().contains("com.spotify.music"); }
+        catch (Throwable ignored) { return false; }
+    }
+    /** Asked from its own card, so the SystemUI setup state is left alone. */
+    static void requestSpotify() {
+        XposedService current = service;
+        if (current == null) return;
+        try {
+            current.requestScope(Collections.singletonList("com.spotify.music"), new XposedService.OnScopeEventListener() {
+                @Override public void onScopeRequestApproved(List<String> scope) { }
+                @Override public void onScopeRequestFailed(String message) { }
+            });
+        } catch (Throwable ignored) { }
     }
     static boolean systemLoaded() {
         XposedService current = service;

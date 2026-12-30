@@ -79,6 +79,9 @@ public final class CanvasProvider extends ContentProvider {
         } else if ("requestScopes".equals(method)) {
             if (!host && !own) throw new SecurityException("Only the host can request scope approval");
             ScopeRequester.request();
+        } else if ("requestSpotify".equals(method)) {
+            if (!host && !own) throw new SecurityException("Only the host can request scope approval");
+            ScopeRequester.requestSpotify();
         } else if ("prepareRestart".equals(method)) {
             if (!host && !own) throw new SecurityException("Only the host can prepare activation");
             if (ScopeRequester.granted()) {
@@ -197,6 +200,7 @@ public final class CanvasProvider extends ContentProvider {
             out.putInt("setupProtocol", 1);
             out.putBoolean("frameworkConnected", ScopeRequester.connected());
             out.putBoolean("scopesGranted", scopesGranted);
+            out.putBoolean("spotifyScoped", ScopeRequester.spotifyScoped());
             out.putBoolean("setupReady", scopesGranted && systemLoaded && prefs.getInt("setupVersion", 0) == BuildConfig.VERSION_CODE);
             out.putLong("setupStartedAt", prefs.getLong("setupStartedAt", 0L));
             out.putString("scopeState", ScopeRequester.state());

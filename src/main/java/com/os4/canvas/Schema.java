@@ -19,10 +19,14 @@ final class Schema {
 
     /** An HMC-E from before Apple Music covers and the cover styles would leave them looking broken. */
     static boolean hostPlaysVideos(Context context) {
+        return hostHas(context, "hypercanvas.videoCovers");
+    }
+
+    static boolean hostHas(Context context, String flag) {
         try {
             Bundle meta = context.getPackageManager().getApplicationInfo("top.yzc26623.HMCEnhanced",
                     android.content.pm.PackageManager.GET_META_DATA).metaData;
-            return meta != null && meta.getBoolean("hypercanvas.videoCovers");
+            return meta != null && meta.getBoolean(flag);
         } catch (android.content.pm.PackageManager.NameNotFoundException e) {
             return false;
         }
@@ -49,6 +53,8 @@ final class Schema {
         ArrayList<Bundle> groups = new ArrayList<>();
         groups.add(group(null, enabled));
         if (hostPlaysVideos(context)) {
+            if (hostHas(context, "hypercanvas.spotifyCard") && installed(context, "com.spotify.music"))
+                groups.add(group("Spotify", spotifyCard(c)));
             groups.add(group("Spotify", style(c, "styleSpotify")));
             groups.add(group("Apple Music", style(c, "styleApple")));
         } else {
@@ -67,6 +73,20 @@ final class Schema {
         Bundle out = new Bundle();
         out.putParcelableArrayList("groups", groups);
         return out;
+    }
+
+    /** Canvas comes from a hook inside Spotify: the row asks for its scope, then restarts it. */
+    private static Bundle spotifyCard(Context c) {
+        boolean scoped = ScopeRequester.spotifyScoped();
+        Bundle b = item(c, "action", null, R.string.schema_spotify_hook,
+            scoped ? R.string.schema_spotify_hooked : R.string.schema_spotify_unhooked);
+        b.putString("method", scoped ? "restartSpotify" : "requestSpotify");
+        return b;
+    }
+
+    private static boolean installed(Context context, String pkg) {
+        try { context.getPackageManager().getPackageInfo(pkg, 0); return true; }
+        catch (android.content.pm.PackageManager.NameNotFoundException e) { return false; }
     }
 
     private static Bundle item(Context c, String type, String key, int title, int summary, String... requires) {
